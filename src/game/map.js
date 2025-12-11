@@ -1,0 +1,44 @@
+// Tile type constants
+export const TILE_EMPTY = 0;
+export const TILE_WALL = 1;
+export const TILE_BLOCK = 2;
+
+// Grid dimensions
+export const ROWS = 11;
+export const COLS = 13;
+
+export function createMap() {
+  const tiles = [];
+  
+  for (let row = 0; row < ROWS; row++) {
+    tiles[row] = [];
+    for (let col = 0; col < COLS; col++) {
+      // Put walls on the border
+      if (row === 0 || row === ROWS - 1 || col === 0 || col === COLS - 1) {
+        tiles[row][col] = TILE_WALL;
+      } else {
+        tiles[row][col] = TILE_EMPTY;
+      }
+    }
+  }
+  
+  // Add blocks to non-border cells (except spawn areas)
+  for (let row = 1; row < ROWS - 1; row++) {
+    for (let col = 1; col < COLS - 1; col++) {
+      // Keep corner spawn areas empty
+      const isTopLeftSpawn = (row <= 2 && col <= 2);
+      const isTopRightSpawn = (row <= 2 && col >= COLS - 3);
+      const isBottomLeftSpawn = (row >= ROWS - 3 && col <= 2);
+      const isBottomRightSpawn = (row >= ROWS - 3 && col >= COLS - 3);
+      
+      if (!isTopLeftSpawn && !isTopRightSpawn && !isBottomLeftSpawn && !isBottomRightSpawn) {
+        // 45% chance to place a block
+        if (Math.random() < 0.45) {
+          tiles[row][col] = TILE_BLOCK;
+        }
+      }
+    }
+  }
+  
+  return tiles;
+}
