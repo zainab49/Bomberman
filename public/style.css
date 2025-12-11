@@ -1,0 +1,25 @@
+.map {
+  display: grid;
+  grid-template-columns: repeat(13, 32px);
+  gap: 0;
+  margin: 20px auto;
+  width: fit-content;
+}
+
+.tile {
+  width: 32px;
+  height: 32px;
+  border: 1px solid #333;
+}
+
+.tile.wall {
+  background: gray;
+}
+
+.tile.empty {
+  background: black;
+}
+
+.tile.block {
+  background: brown;
+}
