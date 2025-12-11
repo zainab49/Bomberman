@@ -39,7 +39,7 @@ This is a multiplayer implementation of the classic Bomberman game where 2-4 pla
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/yourusername/bomberman-dom.git
+   git clone https://learn.reboot01.com/git/mshaban/bomberman-dom.git
    cd bomberman-dom
    ```
 
