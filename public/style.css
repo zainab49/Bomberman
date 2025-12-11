@@ -27,3 +27,7 @@
 .tile.player {
   background: red;
 }
+
+.tile.bomb {
+  background: orange;
+}

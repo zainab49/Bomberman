@@ -1,11 +1,14 @@
 import { getRoot, clear, create } from '../framework/dom.js';
 import { createMap, TILE_WALL, TILE_EMPTY, TILE_BLOCK, ROWS, COLS } from '../game/map.js';
 import { Player } from '../game/player.js';
+import { Bomb } from '../game/bomb.js';
+import { isKeyDown } from '../framework/input.js';
 
 const GameScene = {
   init() {
     this.map = createMap();
     this.player = new Player(1, 1);
+    this.bombs = [];
     this.tileElements = [];
     this.playerRow = 1;
     this.playerCol = 1;
@@ -50,6 +53,25 @@ const GameScene = {
 
   update(dt) {
     this.player.update(dt, this.map);
+    
+    // Update all bombs
+    for (let bomb of this.bombs) {
+      bomb.update(dt);
+    }
+    
+    // Handle bomb placement
+    if (isKeyDown(" ")) {
+      const { row, col } = this.player.getPosition();
+      
+      // Check if there's already a bomb at this position
+      const bombExists = this.bombs.some(bomb => 
+        bomb.row === row && bomb.col === col
+      );
+      
+      if (!bombExists) {
+        this.bombs.push(new Bomb(row, col));
+      }
+    }
   },
 
   render() {
@@ -58,6 +80,23 @@ const GameScene = {
     // Remove player class from previous position
     if (this.tileElements[this.playerRow] && this.tileElements[this.playerRow][this.playerCol]) {
       this.tileElements[this.playerRow][this.playerCol].classList.remove('player');
+    }
+    
+    // Clear old bomb classes from all tiles
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (this.tileElements[r] && this.tileElements[r][c]) {
+          this.tileElements[r][c].classList.remove('bomb');
+        }
+      }
+    }
+    
+    // Add bomb classes to current bomb positions
+    for (let bomb of this.bombs) {
+      const { row: bombRow, col: bombCol } = bomb.getPosition();
+      if (this.tileElements[bombRow] && this.tileElements[bombRow][bombCol]) {
+        this.tileElements[bombRow][bombCol].classList.add('bomb');
+      }
     }
     
     // Add player class to new position
