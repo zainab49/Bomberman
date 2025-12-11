@@ -23,3 +23,7 @@
 .tile.block {
   background: brown;
 }
+
+.tile.player {
+  background: red;
+}
