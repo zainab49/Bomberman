@@ -1,4 +1,5 @@
 import { isKeyDown } from '../framework/input.js';
+import { isWalkable } from './map.js';
 
 export class Player {
   constructor(row = 1, col = 1) {
@@ -6,18 +7,27 @@ export class Player {
     this.col = col;
   }
 
-  update(dt) {
+  update(dt, map) {
+    let newRow = this.row;
+    let newCol = this.col;
+
     if (isKeyDown('ArrowUp')) {
-      this.row--;
+      newRow--;
     }
     if (isKeyDown('ArrowDown')) {
-      this.row++;
+      newRow++;
     }
     if (isKeyDown('ArrowLeft')) {
-      this.col--;
+      newCol--;
     }
     if (isKeyDown('ArrowRight')) {
-      this.col++;
+      newCol++;
+    }
+
+    // Only apply movement if the new position is walkable
+    if (isWalkable(map, newRow, newCol)) {
+      this.row = newRow;
+      this.col = newCol;
     }
   }
 

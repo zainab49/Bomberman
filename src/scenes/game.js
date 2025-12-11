@@ -49,7 +49,7 @@ const GameScene = {
   },
 
   update(dt) {
-    this.player.update(dt);
+    this.player.update(dt, this.map);
   },
 
   render() {

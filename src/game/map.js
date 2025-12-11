@@ -42,3 +42,13 @@ export function createMap() {
   
   return tiles;
 }
+
+export function isWalkable(map, row, col) {
+  // Check boundaries
+  if (row < 0 || col < 0 || row >= ROWS || col >= COLS) {
+    return false;
+  }
+  
+  const tile = map[row][col];
+  return tile === TILE_EMPTY;   // only empty is walkable for now
+}
