@@ -32,9 +32,17 @@ export function createMap() {
       const isBottomRightSpawn = (row >= ROWS - 3 && col >= COLS - 3);
       
       if (!isTopLeftSpawn && !isTopRightSpawn && !isBottomLeftSpawn && !isBottomRightSpawn) {
-        // 45% chance to place a block
-        if (Math.random() < 0.45) {
-          tiles[row][col] = TILE_BLOCK;
+        // Create corridors by keeping certain rows/cols clear
+        const isCorridor = (row % 2 === 0) || (col % 2 === 0);
+        
+        if (isCorridor) {
+          // This is a corridor cell → always keep EMPTY
+          tiles[row][col] = TILE_EMPTY;
+        } else {
+          // Non-corridor areas can optionally have blocks
+          if (Math.random() < 0.4) {
+            tiles[row][col] = TILE_BLOCK;
+          }
         }
       }
     }
