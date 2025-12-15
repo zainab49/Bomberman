@@ -51,8 +51,12 @@ const GameScene = {
     this.tileElements[this.playerRow][this.playerCol].classList.add('player');
   },
 
+  isBombAt(row, col) {
+    return this.bombs.some(bomb => bomb.row === row && bomb.col === col);
+  },
+
   update(dt) {
-    this.player.update(dt, this.map);
+    this.player.update(dt, this.map, this);
     
     // Update all bombs
     for (let bomb of this.bombs) {
@@ -64,12 +68,10 @@ const GameScene = {
       const { row, col } = this.player.getPosition();
       
       // Check if there's already a bomb at this position
-      const bombExists = this.bombs.some(bomb => 
-        bomb.row === row && bomb.col === col
-      );
-      
-      if (!bombExists) {
+      if (!this.isBombAt(row, col)) {
         this.bombs.push(new Bomb(row, col));
+        // Store the bomb position so player can step off it
+        this.player.lastBombPos = { row, col };
       }
     }
   },
