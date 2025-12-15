@@ -1,26 +1,27 @@
-import { isKeyDown } from '../framework/input.js';
+import { isKeyDown, isKeyJustPressed } from '../framework/input.js';
 import { isWalkable } from './map.js';
 
 export class Player {
   constructor(row = 1, col = 1) {
     this.row = row;
     this.col = col;
-    this.moveDelay = 0.15;   // seconds between moves
-    this.moveCooldown = 0;   // time left until next allowed move
-    this.lastBombPos = null; // position of last bomb placed for stepping off
+    this.moveDelay = 0.2;    // increased delay to see if it helps
+    this.timeSinceLastMove = 0;
+    this.lastBombPos = null;
   }
 
   update(dt, map, gameScene) {
-    // Reduce movement cooldown
-    this.moveCooldown -= dt;
-    if (this.moveCooldown > 0) {
-      return; // still waiting, no movement this frame
+    this.timeSinceLastMove += dt;
+    
+    // Only allow movement if enough time has passed
+    if (this.timeSinceLastMove < this.moveDelay) {
+      return;
     }
 
     let newRow = this.row;
     let newCol = this.col;
 
-    // Check input with priority order (only one direction at a time)
+    // Simple input checking - one direction only
     if (isKeyDown('ArrowUp')) {
       newRow--;
     } else if (isKeyDown('ArrowDown')) {
@@ -29,40 +30,21 @@ export class Player {
       newCol--;
     } else if (isKeyDown('ArrowRight')) {
       newCol++;
+    } else {
+      // No input detected, don't move
+      return;
     }
 
-    // Only apply movement if position changed and target is walkable
-    if (newRow !== this.row || newCol !== this.col) {
-      // Check if target tile has proper terrain
-      if (isWalkable(map, newRow, newCol)) {
-        // Check bomb collision with special stepping rule
-        const hasBomb = gameScene.isBombAt(newRow, newCol);
-        
-        if (!hasBomb) {
-          // No bomb, free to move
-          this.row = newRow;
-          this.col = newCol;
-          this.moveCooldown = this.moveDelay;
-          
-          // Clear lastBombPos if we've moved away from it
-          if (this.lastBombPos && 
-              (this.lastBombPos.row !== newRow || this.lastBombPos.col !== newCol)) {
-            this.lastBombPos = null;
-          }
-        } else {
-          // There's a bomb - only allow if it's the bomb we just placed and we're still on it
-          if (this.lastBombPos && 
-              this.lastBombPos.row === newRow && 
-              this.lastBombPos.col === newCol &&
-              this.row === this.lastBombPos.row && 
-              this.col === this.lastBombPos.col) {
-            // We're trying to stay on the bomb we just placed - allow it
-            // (This case shouldn't normally happen but provides safety)
-          } else {
-            // Block movement onto bomb
-            // Don't move, don't reset cooldown
-          }
-        }
+    // Try to move
+    if (isWalkable(map, newRow, newCol) && !gameScene.isBombAt(newRow, newCol)) {
+      this.row = newRow;
+      this.col = newCol;
+      this.timeSinceLastMove = 0; // Reset timer only on successful move
+      
+      // Clear lastBombPos if we've moved away
+      if (this.lastBombPos && 
+          (this.lastBombPos.row !== newRow || this.lastBombPos.col !== newCol)) {
+        this.lastBombPos = null;
       }
     }
   }
