@@ -55,12 +55,93 @@ const GameScene = {
     return this.bombs.some(bomb => bomb.row === row && bomb.col === col);
   },
 
+  createExplosion(centerRow, centerCol) {
+    const explosionRange = 2; // How many tiles the explosion extends
+    const directions = [
+      { dr: -1, dc: 0 }, // up
+      { dr: 1, dc: 0 },  // down
+      { dr: 0, dc: -1 }, // left
+      { dr: 0, dc: 1 }   // right
+    ];
+
+    // Explosion at center
+    this.explodeTile(centerRow, centerCol);
+
+    // Explosion in 4 directions
+    for (let dir of directions) {
+      for (let i = 1; i <= explosionRange; i++) {
+        const row = centerRow + (dir.dr * i);
+        const col = centerCol + (dir.dc * i);
+
+        // Check bounds
+        if (row < 0 || row >= ROWS || col < 0 || col >= COLS) {
+          break;
+        }
+
+        // Check if we hit a wall (stops explosion)
+        if (this.map[row][col] === TILE_WALL) {
+          break;
+        }
+
+        // Explode this tile
+        this.explodeTile(row, col);
+
+        // If we hit a block, destroy it but stop the explosion
+        if (this.map[row][col] === TILE_BLOCK) {
+          this.map[row][col] = TILE_EMPTY;
+          this.updateTileVisual(row, col);
+          break;
+        }
+      }
+    }
+  },
+
+  explodeTile(row, col) {
+    // Check if player is on this tile
+    const playerPos = this.player.getPosition();
+    if (playerPos.row === row && playerPos.col === col) {
+      console.log("Player hit by explosion!"); // For now, just log
+      // TODO: Implement player damage/death system
+    }
+
+    // Visual explosion effect (temporary)
+    if (this.tileElements[row] && this.tileElements[row][col]) {
+      const tile = this.tileElements[row][col];
+      tile.classList.add('explosion');
+      
+      // Remove explosion visual after short delay
+      setTimeout(() => {
+        tile.classList.remove('explosion');
+      }, 300);
+    }
+  },
+
+  updateTileVisual(row, col) {
+    // Update the visual appearance when a block is destroyed
+    if (this.tileElements[row] && this.tileElements[row][col]) {
+      const tile = this.tileElements[row][col];
+      tile.classList.remove('block');
+      tile.classList.add('empty');
+    }
+  },
+
   update(dt) {
     this.player.update(dt, this.map, this);
     
     // Update all bombs
     for (let bomb of this.bombs) {
       bomb.update(dt);
+    }
+    
+    // Check for expired bombs and create explosions
+    for (let i = this.bombs.length - 1; i >= 0; i--) {
+      const bomb = this.bombs[i];
+      if (bomb.isExpired()) {
+        // Create explosion at bomb position
+        this.createExplosion(bomb.row, bomb.col);
+        // Remove the expired bomb
+        this.bombs.splice(i, 1);
+      }
     }
     
     // Handle bomb placement
