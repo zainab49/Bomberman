@@ -3,6 +3,8 @@ import { createMap, TILE_WALL, TILE_EMPTY, TILE_BLOCK, ROWS, COLS } from '../gam
 import { Player } from '../game/player.js';
 import { Bomb } from '../game/bomb.js';
 import { isKeyDown } from '../framework/input.js';
+import { setScene } from '../framework/state.js';
+import NicknameScene from './nickname.js';
 
 const GameScene = {
   init() {
@@ -57,6 +59,57 @@ const GameScene = {
     
     // Add player class to initial position
     this.tileElements[this.playerRow][this.playerCol].classList.add('player');
+    
+    // Create game over modal (hidden initially)
+    this.gameOverModal = create("div", {
+      classes: "game-over-modal",
+      styles: { display: "none" },
+      parent: root
+    });
+    
+    const gameOverContent = create("div", {
+      classes: "game-over-content",
+      parent: this.gameOverModal
+    });
+    
+    create("h2", {
+      text: "GAME OVER",
+      classes: "game-over-title",
+      parent: gameOverContent
+    });
+    
+    create("p", {
+      text: "You ran out of lives!",
+      classes: "game-over-message",
+      parent: gameOverContent
+    });
+    
+    const buttonContainer = create("div", {
+      classes: "button-container",
+      parent: gameOverContent
+    });
+    
+    create("button", {
+      text: "Restart Game",
+      classes: ["game-over-button", "restart-button"],
+      parent: buttonContainer,
+      events: {
+        click: () => {
+          this.restartGame();
+        }
+      }
+    });
+    
+    create("button", {
+      text: "Back to Home",
+      classes: ["game-over-button", "home-button"],
+      parent: buttonContainer,
+      events: {
+        click: () => {
+          setScene(NicknameScene);
+        }
+      }
+    });
   },
 
   isBombAt(row, col) {
@@ -113,6 +166,7 @@ const GameScene = {
       // Check for game over
       if (this.player.isDead()) {
         this.gameOver = true;
+        this.showGameOverModal();
         console.log("GAME OVER! Player has no lives left.");
       }
     }
@@ -137,8 +191,57 @@ const GameScene = {
       tile.classList.add('empty');
     }
   },
+  
+  showGameOverModal() {
+    this.gameOverModal.style.display = "flex";
+  },
+  
+  restartGame() {
+    // Reset game state
+    this.gameOver = false;
+    this.bombs = [];
+    
+    // Reset player
+    this.player = new Player(1, 1);
+    this.playerRow = 1;
+    this.playerCol = 1;
+    
+    // Regenerate map
+    this.map = createMap();
+    
+    // Clear and rebuild tile elements
+    for (let row = 0; row < ROWS; row++) {
+      for (let col = 0; col < COLS; col++) {
+        const tile = this.tileElements[row][col];
+        const tileType = this.map[row][col];
+        
+        // Remove all classes
+        tile.className = 'tile';
+        
+        // Add appropriate class based on tile type
+        if (tileType === TILE_WALL) {
+          tile.classList.add('wall');
+        } else if (tileType === TILE_BLOCK) {
+          tile.classList.add('block');
+        } else {
+          tile.classList.add('empty');
+        }
+      }
+    }
+    
+    // Add player to starting position
+    this.tileElements[this.playerRow][this.playerCol].classList.add('player');
+    
+    // Hide game over modal
+    this.gameOverModal.style.display = "none";
+  },
 
   update(dt) {
+    // Don't update game logic if game is over
+    if (this.gameOver) {
+      return;
+    }
+    
     this.player.update(dt, this.map, this);
     
     // Update all bombs
