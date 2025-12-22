@@ -12,11 +12,19 @@ const GameScene = {
     this.tileElements = [];
     this.playerRow = 1;
     this.playerCol = 1;
+    this.gameOver = false;
     
     const root = getRoot();
     clear(root);
     
     create("h1", { text: "Game Scene (test)", parent: root });
+    
+    // Add lives display
+    this.livesDisplay = create("div", {
+      text: `Lives: ${this.player.lives}`,
+      classes: "lives-display",
+      parent: root
+    });
     
     const mapContainer = create("div", {
       classes: "map",
@@ -99,9 +107,14 @@ const GameScene = {
   explodeTile(row, col) {
     // Check if player is on this tile
     const playerPos = this.player.getPosition();
-    if (playerPos.row === row && playerPos.col === col) {
-      console.log("Player hit by explosion!"); // For now, just log
-      // TODO: Implement player damage/death system
+    if (playerPos.row === row && playerPos.col === col && this.player.isAlive) {
+      this.player.takeDamage();
+      
+      // Check for game over
+      if (this.player.isDead()) {
+        this.gameOver = true;
+        console.log("GAME OVER! Player has no lives left.");
+      }
     }
 
     // Visual explosion effect (temporary)
@@ -158,6 +171,9 @@ const GameScene = {
   },
 
   render() {
+    // Update lives display
+    this.livesDisplay.textContent = `Lives: ${this.player.lives}`;
+    
     const { row, col } = this.player.getPosition();
     
     // Remove player class from previous position
@@ -182,14 +198,19 @@ const GameScene = {
       }
     }
     
-    // Add player class to new position
-    if (this.tileElements[row] && this.tileElements[row][col]) {
+    // Add player class to new position (only if alive)
+    if (this.player.isAlive && this.tileElements[row] && this.tileElements[row][col]) {
       this.tileElements[row][col].classList.add('player');
     }
     
     // Update tracked position
     this.playerRow = row;
     this.playerCol = col;
+    
+    // Display game over message if needed
+    if (this.gameOver) {
+      // Could add game over screen here
+    }
   }
 };
 

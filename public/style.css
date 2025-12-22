@@ -6,6 +6,14 @@
   width: fit-content;
 }
 
+.lives-display {
+  text-align: center;
+  font-size: 18px;
+  font-weight: bold;
+  margin: 10px 0;
+  color: #333;
+}
+
 .tile {
   width: 32px;
   height: 32px;
