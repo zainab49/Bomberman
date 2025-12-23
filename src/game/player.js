@@ -13,6 +13,12 @@ export class Player {
     this.respawnTimer = 0;   // Timer for respawn delay
     this.spawnRow = row;     // Remember spawn position
     this.spawnCol = col;     // Remember spawn position
+    
+    // Power-up stats
+    this.maxBombs = 1;       // How many bombs can be placed at once
+    this.bombRange = 2;      // How far explosions reach
+    this.bombCount = 0;      // Currently placed bombs
+    this.speedBoosts = 0;    // Number of speed power-ups collected
   }
 
   update(dt, map, gameScene) {
@@ -96,5 +102,41 @@ export class Player {
 
   isDead() {
     return this.lives <= 0;
+  }
+
+  collectPowerup(type) {
+    switch(type) {
+      case 'bomb':
+        this.maxBombs++;
+        console.log(`Bomb power-up! Max bombs: ${this.maxBombs}`);
+        break;
+      case 'flame':
+        this.bombRange++;
+        console.log(`Flame power-up! Bomb range: ${this.bombRange}`);
+        break;
+      case 'speed':
+        this.speedBoosts++;
+        this.moveDelay = Math.max(0.1, 0.2 - (this.speedBoosts * 0.03)); // Faster movement
+        console.log(`Speed power-up! Speed level: ${this.speedBoosts}`);
+        break;
+    }
+  }
+
+  canPlaceBomb() {
+    return this.bombCount < this.maxBombs;
+  }
+
+  placeBomb() {
+    if (this.canPlaceBomb()) {
+      this.bombCount++;
+      return true;
+    }
+    return false;
+  }
+
+  removeBomb() {
+    if (this.bombCount > 0) {
+      this.bombCount--;
+    }
   }
 }

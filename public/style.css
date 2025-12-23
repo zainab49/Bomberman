@@ -123,3 +123,19 @@
 .home-button:hover {
   background: #1976d2;
 }
+
+/* Power-up Styles */
+.tile.powerup-bomb {
+  background: #ff9800; /* Orange for bomb powerup */
+  box-shadow: inset 0 0 8px rgba(245, 124, 0, 0.8);
+}
+
+.tile.powerup-flame {
+  background: #f44336; /* Red for flame powerup */
+  box-shadow: inset 0 0 8px rgba(198, 40, 40, 0.8);
+}
+
+.tile.powerup-speed {
+  background: #4caf50; /* Green for speed powerup */
+  box-shadow: inset 0 0 8px rgba(46, 125, 50, 0.8);
+}

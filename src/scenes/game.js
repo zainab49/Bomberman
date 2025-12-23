@@ -2,6 +2,7 @@ import { getRoot, clear, create } from '../framework/dom.js';
 import { createMap, TILE_WALL, TILE_EMPTY, TILE_BLOCK, ROWS, COLS } from '../game/map.js';
 import { Player } from '../game/player.js';
 import { Bomb } from '../game/bomb.js';
+import { createRandomPowerup, POWERUP_BOMB, POWERUP_FLAME, POWERUP_SPEED } from '../game/powerup.js';
 import { isKeyDown } from '../framework/input.js';
 import { setScene } from '../framework/state.js';
 import NicknameScene from './nickname.js';
@@ -11,6 +12,7 @@ const GameScene = {
     this.map = createMap();
     this.player = new Player(1, 1);
     this.bombs = [];
+    this.powerups = [];  // Track power-ups on the map
     this.tileElements = [];
     this.playerRow = 1;
     this.playerCol = 1;
@@ -117,7 +119,7 @@ const GameScene = {
   },
 
   createExplosion(centerRow, centerCol) {
-    const explosionRange = 2; // How many tiles the explosion extends
+    const explosionRange = this.player.bombRange; // Use player's bomb range
     const directions = [
       { dr: -1, dc: 0 }, // up
       { dr: 1, dc: 0 },  // down
@@ -151,6 +153,16 @@ const GameScene = {
         if (this.map[row][col] === TILE_BLOCK) {
           this.map[row][col] = TILE_EMPTY;
           this.updateTileVisual(row, col);
+          
+          // 80% chance to spawn a power-up where block was destroyed (increased for testing)
+          if (Math.random() < 0.8) {
+            const powerup = createRandomPowerup(row, col);
+            this.powerups.push(powerup);
+            console.log(`Created powerup ${powerup.getType()} at ${row},${col}`);
+          } else {
+            console.log(`No powerup spawned at ${row},${col}`);
+          }
+          
           break;
         }
       }
@@ -257,6 +269,21 @@ const GameScene = {
         this.createExplosion(bomb.row, bomb.col);
         // Remove the expired bomb
         this.bombs.splice(i, 1);
+        // Decrement player bomb count
+        this.player.removeBomb();
+      }
+    }
+    
+    // Check for powerup collection
+    const playerPos = this.player.getPosition();
+    for (let i = this.powerups.length - 1; i >= 0; i--) {
+      const powerup = this.powerups[i];
+      const powerupPos = powerup.getPosition();
+      
+      if (playerPos.row === powerupPos.row && playerPos.col === powerupPos.col) {
+        // Player collected the powerup
+        this.player.collectPowerup(powerup.getType());
+        this.powerups.splice(i, 1);
       }
     }
     
@@ -264,9 +291,10 @@ const GameScene = {
     if (isKeyDown(" ")) {
       const { row, col } = this.player.getPosition();
       
-      // Check if there's already a bomb at this position
-      if (!this.isBombAt(row, col)) {
+      // Check if there's already a bomb at this position and if player can place more bombs
+      if (!this.isBombAt(row, col) && this.player.canPlaceBomb()) {
         this.bombs.push(new Bomb(row, col));
+        this.player.placeBomb(); // Track bomb count
         // Store the bomb position so player can step off it
         this.player.lastBombPos = { row, col };
       }
@@ -284,11 +312,11 @@ const GameScene = {
       this.tileElements[this.playerRow][this.playerCol].classList.remove('player');
     }
     
-    // Clear old bomb classes from all tiles
+    // Clear old bomb and powerup classes from all tiles
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         if (this.tileElements[r] && this.tileElements[r][c]) {
-          this.tileElements[r][c].classList.remove('bomb');
+          this.tileElements[r][c].classList.remove('bomb', 'powerup-bomb', 'powerup-flame', 'powerup-speed');
         }
       }
     }
@@ -298,6 +326,14 @@ const GameScene = {
       const { row: bombRow, col: bombCol } = bomb.getPosition();
       if (this.tileElements[bombRow] && this.tileElements[bombRow][bombCol]) {
         this.tileElements[bombRow][bombCol].classList.add('bomb');
+      }
+    }
+    
+    // Add powerup classes to current powerup positions
+    for (let powerup of this.powerups) {
+      const { row: powerupRow, col: powerupCol } = powerup.getPosition();
+      if (this.tileElements[powerupRow] && this.tileElements[powerupRow][powerupCol]) {
+        this.tileElements[powerupRow][powerupCol].classList.add(`powerup-${powerup.getType()}`);
       }
     }
     

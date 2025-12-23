@@ -1,0 +1,15 @@
+{
+  "name": "bomberman-dom",
+  "version": "1.0.0",
+  "description": "A Bomberman game built with DOM manipulation",
+  "main": "main.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": ["bomberman", "game", "dom"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {}
+}
