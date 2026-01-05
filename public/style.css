@@ -21,7 +21,9 @@
 }
 
 .tile.wall {
-  background: gray;
+  background-image: url('tiles/wall-variant.png');
+  background-size: 32px 32px;
+  background-repeat: no-repeat;
 }
 
 .tile.empty {
@@ -29,7 +31,9 @@
 }
 
 .tile.block {
-  background: brown;
+  background-image: url('tiles/block-variant.png');
+  background-size: 32px 32px;
+  background-repeat: no-repeat;
 }
 
 .tile.player {
