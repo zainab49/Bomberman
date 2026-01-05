@@ -7,15 +7,11 @@
 
 body {
   font-family: 'Courier New', monospace;
-  background: #0a0a0a;
-  background-image: 
-    radial-gradient(circle at 20% 20%, #fff 1px, transparent 1px),
-    radial-gradient(circle at 80% 80%, #fff 1px, transparent 1px),
-    radial-gradient(circle at 40% 70%, #fff 0.5px, transparent 0.5px),
-    radial-gradient(circle at 60% 30%, #fff 0.5px, transparent 0.5px),
-    radial-gradient(circle at 10% 90%, #fff 0.8px, transparent 0.8px),
-    radial-gradient(circle at 90% 10%, #fff 0.8px, transparent 0.8px);
-  background-size: 200px 200px, 180px 180px, 120px 120px, 140px 140px, 160px 160px, 220px 220px;
+  background: #1a1a1a;
+  background-image:
+    radial-gradient(circle at 25% 25%, #333 2px, transparent 2px),
+    radial-gradient(circle at 75% 75%, #333 2px, transparent 2px);
+  background-size: 40px 40px;
   min-height: 100vh;
   color: #fff;
 }
@@ -25,6 +21,58 @@ body {
   display: flex;
   flex-direction: column;
 }
+
+.map {
+  display: grid;
+  grid-template-columns: repeat(13, 32px);
+  gap: 0;
+  margin: 20px auto;
+  width: fit-content;
+}
+
+.lives-display {
+  text-align: center;
+  font-size: 18px;
+  font-weight: bold;
+  margin: 10px 0;
+  color: #333;
+}
+
+.tile {
+  width: 32px;
+  height: 32px;
+  border: 1px solid #333;
+}
+
+.tile.wall {
+  background-image: url('tiles/wall-variant.png');
+  background-size: 32px 32px;
+  background-repeat: no-repeat;
+}
+
+.tile.empty {
+  background: black;
+}
+
+.tile.block {
+  background-image: url('tiles/block-variant.png');
+  background-size: 32px 32px;
+  background-repeat: no-repeat;
+}
+
+.tile.player {
+  background: red;
+}
+
+.tile.bomb {
+  background: orange;
+}
+
+.tile.explosion {
+  background: yellow;
+  animation: explode 0.3s ease-out;
+}
+
 
 /* === NICKNAME PAGE STYLES === */
 .nickname-page {
@@ -41,7 +89,7 @@ body {
   font-size: 4rem;
   font-weight: bold;
   color: #ff6b35;
-  text-shadow: 
+  text-shadow:
     3px 3px 0px #000,
     6px 6px 0px #ff4500;
   margin-bottom: 0.5rem;
@@ -60,11 +108,42 @@ body {
   text-shadow: 2px 2px 0px #000;
 }
 
+.test-start-button {
+  padding: 1.5rem 3rem;
+  font-size: 1.4rem;
+  font-weight: bold;
+  color: #000;
+  background: #00ff00;
+  border: 4px solid #000;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  font-family: 'Courier New', monospace;
+  box-shadow:
+    6px 6px 0px #008800,
+    12px 12px 0px #000;
+  margin-bottom: 2rem;
+}
+
+.test-start-button:hover {
+  background: #44ff44;
+  transform: translate(3px, 3px);
+  box-shadow:
+    3px 3px 0px #008800,
+    6px 6px 0px #000;
+}
+
+.test-start-button:active {
+  transform: translate(6px, 6px);
+  box-shadow: none;
+}
+
 .nickname-form {
   background: #000;
   padding: 4rem;
   border: 4px solid #ff6b35;
-  box-shadow: 
+  box-shadow:
     0 0 20px rgba(255, 107, 53, 0.5),
     inset 0 0 20px rgba(255, 107, 53, 0.1);
   max-width: 600px;
@@ -103,7 +182,7 @@ body {
   width: 100%;
   padding: 1rem 1.5rem;
   font-size: 1.2rem;
-  border: 3px solid #ffd700;
+  border: 3px solid #666;
   background: #222;
   color: #fff;
   outline: none;
@@ -121,7 +200,7 @@ body {
 
 .nickname-input:focus {
   border-color: #ffd700;
-  box-shadow: 
+  box-shadow:
     0 0 10px rgba(255, 215, 0, 0.5),
     inset 0 0 10px rgba(255, 215, 0, 0.1);
 }
@@ -147,14 +226,24 @@ body {
 }
 
 @keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-5px); }
-  75% { transform: translateX(5px); }
+
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  25% {
+    transform: translateX(-5px);
+  }
+
+  75% {
+    transform: translateX(5px);
+  }
 }
 
 .start-button {
   width: 100%;
-  padding: 1rem 2rem;
+  padding: 1.2rem 2rem;
   font-size: 1.3rem;
   font-weight: bold;
   color: #000;
@@ -165,26 +254,37 @@ body {
   text-transform: uppercase;
   letter-spacing: 2px;
   font-family: 'Courier New', monospace;
-  margin-bottom: 2rem;
+  box-shadow:
+    4px 4px 0px #ff6b35,
+    8px 8px 0px #000;
 }
 
 .start-button:hover {
   background: #ffed4e;
+  transform: translate(2px, 2px);
+  box-shadow:
+    2px 2px 0px #ff6b35,
+    4px 4px 0px #000;
 }
 
 .start-button:active {
-  background: #e6c200;
+  transform: translate(4px, 4px);
+  box-shadow: none;
 }
 
 .start-button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+  transform: none;
+  box-shadow:
+    4px 4px 0px #ff6b35,
+    8px 8px 0px #000;
 }
 
 .game-features {
-  margin-top: 0;
+  margin-top: 2rem;
   text-align: left;
-  border-top: 2px solid #ff6b35;
+  border-top: 2px solid #333;
   padding-top: 1.5rem;
 }
 
@@ -240,7 +340,7 @@ body {
   font-size: 3rem;
   font-weight: bold;
   color: #ff6b35;
-  text-shadow: 
+  text-shadow:
     3px 3px 0px #000,
     6px 6px 0px #ff4500;
   margin-bottom: 0.5rem;
@@ -282,7 +382,7 @@ body {
   background: #000;
   border: 4px solid #ff6b35;
   padding: 2rem;
-  box-shadow: 
+  box-shadow:
     0 0 20px rgba(255, 107, 53, 0.3),
     inset 0 0 20px rgba(255, 107, 53, 0.1);
   margin: 0 auto;
@@ -352,7 +452,7 @@ body {
   border: 4px solid #ffd700;
   padding: 2rem;
   text-align: center;
-  box-shadow: 
+  box-shadow:
     0 0 20px rgba(255, 215, 0, 0.3),
     inset 0 0 20px rgba(255, 215, 0, 0.1);
   margin: 0 auto;
@@ -398,7 +498,7 @@ body {
   flex-direction: column;
   background: #000;
   border: 4px solid #666;
-  box-shadow: 
+  box-shadow:
     0 0 15px rgba(255, 255, 255, 0.1),
     inset 0 0 15px rgba(255, 255, 255, 0.05);
 }
@@ -488,11 +588,11 @@ body {
     grid-template-columns: 1fr;
     gap: 1rem;
   }
-  
+
   .players-grid {
     grid-template-columns: 1fr;
   }
-  
+
   .lobby-title {
     font-size: 2rem;
   }
@@ -528,10 +628,6 @@ body {
   background: black;
 }
 
-.tile.block {
-  background: brown;
-}
-
 .tile.player {
   background: red;
 }
@@ -546,9 +642,20 @@ body {
 }
 
 @keyframes explode {
-  0% { background: yellow; transform: scale(1); }
-  50% { background: white; transform: scale(1.2); }
-  100% { background: yellow; transform: scale(1); }
+  0% {
+    background: yellow;
+    transform: scale(1);
+  }
+
+  50% {
+    background: white;
+    transform: scale(1.2);
+  }
+
+  100% {
+    background: yellow;
+    transform: scale(1);
+  }
 }
 
 /* Game Over Modal Styles */
@@ -626,111 +733,19 @@ body {
 
 /* Power-up Styles */
 .tile.powerup-bomb {
-  background: #ff9800; /* Orange for bomb powerup */
+  background: #ff9800;
+  /* Orange for bomb powerup */
   box-shadow: inset 0 0 8px rgba(245, 124, 0, 0.8);
 }
 
 .tile.powerup-flame {
-  background: #f44336; /* Red for flame powerup */
+  background: #f44336;
+  /* Red for flame powerup */
   box-shadow: inset 0 0 8px rgba(198, 40, 40, 0.8);
 }
 
 .tile.powerup-speed {
-  background: #4caf50; /* Green for speed powerup */
-  box-shadow: inset 0 0 8px rgba(46, 125, 50, 0.8);
-}
-
-@keyframes explode {
-  0% { background: yellow; transform: scale(1); }
-  50% { background: white; transform: scale(1.2); }
-  100% { background: yellow; transform: scale(1); }
-}
-
-/* Game Over Modal Styles */
-.game-over-modal {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.8);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 1000;
-}
-
-.game-over-content {
-  background: white;
-  padding: 40px;
-  border-radius: 10px;
-  text-align: center;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
-  max-width: 400px;
-  width: 90%;
-}
-
-.game-over-title {
-  color: #d32f2f;
-  font-size: 32px;
-  margin: 0 0 15px 0;
-  font-weight: bold;
-}
-
-.game-over-message {
-  color: #666;
-  font-size: 18px;
-  margin: 0 0 30px 0;
-}
-
-.button-container {
-  display: flex;
-  gap: 15px;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-
-.game-over-button {
-  padding: 12px 24px;
-  font-size: 16px;
-  font-weight: bold;
-  border: none;
-  border-radius: 5px;
-  cursor: pointer;
-  transition: background-color 0.3s ease;
-  min-width: 120px;
-}
-
-.restart-button {
   background: #4caf50;
-  color: white;
-}
-
-.restart-button:hover {
-  background: #45a049;
-}
-
-.home-button {
-  background: #2196f3;
-  color: white;
-}
-
-.home-button:hover {
-  background: #1976d2;
-}
-
-/* Power-up Styles */
-.tile.powerup-bomb {
-  background: #ff9800; /* Orange for bomb powerup */
-  box-shadow: inset 0 0 8px rgba(245, 124, 0, 0.8);
-}
-
-.tile.powerup-flame {
-  background: #f44336; /* Red for flame powerup */
-  box-shadow: inset 0 0 8px rgba(198, 40, 40, 0.8);
-}
-
-.tile.powerup-speed {
-  background: #4caf50; /* Green for speed powerup */
+  /* Green for speed powerup */
   box-shadow: inset 0 0 8px rgba(46, 125, 50, 0.8);
 }
