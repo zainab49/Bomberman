@@ -74,6 +74,7 @@ body::after {
   border: 2px solid rgba(155, 244, 193, 0.3);
   box-shadow: 0 0 18px rgba(155, 244, 193, 0.25), 0 0 30px rgba(245, 220, 255, 0.2);
   background: rgba(8, 18, 13, 0.7);
+  position: relative; /* Allow absolutely positioned player sprite */
 }
 
 .lives-display {
@@ -122,86 +123,102 @@ body::after {
   image-rendering: pixelated;
 }
 
-.tile.player.player-character-mystic {
+/* Overlay player sprite for smooth movement */
+.player-sprite {
+  position: absolute;
+  width: 45px;
+  height: 45px;
+  pointer-events: none;
+  --frame-size: 45px;
+  --frame-count: 4;
+  --frame-rows: 4;
+  background-repeat: no-repeat;
+  background-position-x: 0;
+  background-position-y: 0;
+  background-size: calc(var(--frame-size) * var(--frame-count)) calc(var(--frame-size) * var(--frame-rows));
+  image-rendering: pixelated;
+}
+
+.tile.player.player-character-mystic, .player-sprite.player-character-mystic {
   background-image: url('characters/mystic.png');
 }
 
-.tile.player.player-character-frost {
+.tile.player.player-character-frost, .player-sprite.player-character-frost {
   background-image: url('characters/frost.png');
 }
 
-.tile.player.player-character-aero {
+.tile.player.player-character-aero, .player-sprite.player-character-aero {
   background-image: url('characters/aero.png');
 }
 
-.tile.player.player-character-chestnut {
+.tile.player.player-character-chestnut, .player-sprite.player-character-chestnut {
   background-image: url('characters/chestnut.png');
 }
 
-.tile.player.player-character-sage {
+.tile.player.player-character-sage, .player-sprite.player-character-sage {
   background-image: url('characters/sage.png');
 }
 
-.tile.player.player-character-ninja {
+.tile.player.player-character-ninja, .player-sprite.player-character-ninja {
   background-image: url('characters/ninja.png');
 }
 
-.tile.player.player-character-ivy {
+.tile.player.player-character-ivy, .player-sprite.player-character-ivy {
   background-image: url('characters/ivy.png');
 }
 
-.tile.player.player-character-violet {
+.tile.player.player-character-violet, .player-sprite.player-character-violet {
   background-image: url('characters/violet.png');
 }
 
-.tile.player.player-character-mint {
+.tile.player.player-character-mint, .player-sprite.player-character-mint {
   background-image: url('characters/mint.png');
 }
 
-.tile.player.player-character-goldie {
+.tile.player.player-character-goldie, .player-sprite.player-character-goldie {
   background-image: url('characters/goldie.png');
 }
 
-.tile.player.player-character-mocha {
+.tile.player.player-character-mocha, .player-sprite.player-character-mocha {
   background-image: url('characters/mocha.png');
 }
 
-.tile.player.player-character-aqua {
+.tile.player.player-character-aqua, .player-sprite.player-character-aqua {
   background-image: url('characters/aqua.png');
 }
 
-.tile.player.player-character-fox {
+.tile.player.player-character-fox, .player-sprite.player-character-fox {
   background-image: url('characters/fox.png');
 }
 
-.tile.player.player-character-nova {
+.tile.player.player-character-nova, .player-sprite.player-character-nova {
   background-image: url('characters/nova.png');
 }
 
-.tile.player.player-character-sky {
+.tile.player.player-character-sky, .player-sprite.player-character-sky {
   background-image: url('characters/sky.png');
 }
 
-.tile.player.player-dir-down {
+.tile.player.player-dir-down, .player-sprite.player-dir-down {
   background-position-y: 0;
 }
 
-.tile.player.player-dir-left {
+.tile.player.player-dir-left, .player-sprite.player-dir-left {
   background-position-y: calc(var(--frame-size) * -1);
 }
 
-.tile.player.player-dir-right {
+.tile.player.player-dir-right, .player-sprite.player-dir-right {
   background-position-y: calc(var(--frame-size) * -2);
 }
 
-.tile.player.player-dir-up {
+.tile.player.player-dir-up, .player-sprite.player-dir-up {
   background-position-y: calc(var(--frame-size) * -3);
 }
 
-.tile.player.frame-1 { background-position-x: 0; }
-.tile.player.frame-2 { background-position-x: -45px; }
-.tile.player.frame-3 { background-position-x: -90px; }
-.tile.player.frame-4 { background-position-x: -135px; }
+.tile.player.frame-1, .player-sprite.frame-1 { background-position-x: 0; }
+.tile.player.frame-2, .player-sprite.frame-2 { background-position-x: -45px; }
+.tile.player.frame-3, .player-sprite.frame-3 { background-position-x: -90px; }
+.tile.player.frame-4, .player-sprite.frame-4 { background-position-x: -135px; }
 
 .tile.bomb {
   background-size: 45px 45px;

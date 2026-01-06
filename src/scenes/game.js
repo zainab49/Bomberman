@@ -55,6 +55,7 @@ const GameScene = {
       classes: "map",
       parent: root
     });
+    this.mapContainer = mapContainer;
     
     // Loop over rows and columns to create tiles
     for (let row = 0; row < ROWS; row++) {
@@ -80,13 +81,17 @@ const GameScene = {
       }
     }
     
-    // Add player class to initial position
-    this.tileElements[this.playerRow][this.playerCol].classList.add(
-      'player',
-      `player-character-${playerCharacter}`,
-      'player-dir-down',
-      'frame-1'
-    );
+    // Create overlay player sprite for smooth movement
+    this.playerSprite = create("div", {
+      classes: [
+        'player-sprite',
+        `player-character-${playerCharacter}`,
+        'player-dir-down',
+        'frame-1'
+      ],
+      styles: { left: "0px", top: "0px" },
+      parent: mapContainer
+    });
     
     // Create game over modal (hidden initially)
     this.gameOverModal = create("div", {
@@ -291,8 +296,8 @@ const GameScene = {
     
     this.player.update(dt, this.map, this);
     
-    // Update animation time
-    if (isKeyDown('w') || isKeyDown('s') || isKeyDown('a') || isKeyDown('d')) {
+    // Update animation time based on actual movement state
+    if (this.player.getIsMoving()) {
       this.animationTime += dt;
     } else {
       this.animationTime = 0; // Reset when not moving
@@ -366,7 +371,7 @@ const GameScene = {
     
     const { row, col } = this.player.getPosition();
     const playerDir = this.player.getDirection();
-    const playerMoving = isKeyDown('w') || isKeyDown('s') || isKeyDown('a') || isKeyDown('d');
+    const playerMoving = this.player.getIsMoving();
     const totalFrames = 4;
     const frameIndex = playerMoving ? Math.floor((this.animationTime / this.frameDuration) % totalFrames) + 1 : 1;
     const frameClass = `frame-${frameIndex}`;
@@ -379,9 +384,17 @@ const GameScene = {
       ...PLAYER_CHARACTER_CLASSES
     ];
     
-    // Remove player class from previous position
-    if (this.tileElements[this.playerRow] && this.tileElements[this.playerRow][this.playerCol]) {
-      this.tileElements[this.playerRow][this.playerCol].classList.remove('player', ...playerClasses);
+    // Update overlay player sprite classes and position
+    if (this.playerSprite) {
+      // Remove previous direction/frame classes
+      this.playerSprite.classList.remove('player-dir-up','player-dir-down','player-dir-left','player-dir-right','frame-1','frame-2','frame-3','frame-4');
+      // Add current direction and frame class
+      this.playerSprite.classList.add(`player-dir-${playerDir}`, frameClass);
+      // Update pixel position
+      const precise = this.player.getPrecisePosition();
+      const left = precise.col * 45;
+      const top = precise.row * 45;
+      this.playerSprite.style.transform = `translate(${left}px, ${top}px)`;
     }
     
     // Clear old bomb and powerup classes from all tiles
@@ -424,16 +437,7 @@ const GameScene = {
       }
     }
     
-    // Add player class to new position (only if alive)
-    if (this.player.isAlive && this.tileElements[row] && this.tileElements[row][col]) {
-      const playerTile = this.tileElements[row][col];
-      playerTile.classList.add(
-        'player',
-        `player-character-${playerCharacter}`,
-        `player-dir-${playerDir}`,
-        frameClass
-      );
-    }
+    // Player overlay handled above
     
     // Update tracked position
     this.playerRow = row;
