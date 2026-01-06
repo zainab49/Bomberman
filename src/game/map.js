@@ -16,7 +16,12 @@ export function createMap() {
       // Put walls on the border
       if (row === 0 || row === ROWS - 1 || col === 0 || col === COLS - 1) {
         tiles[row][col] = TILE_WALL;
-      } else {
+      } 
+      // Add permanent walls in a checkerboard pattern at even rows and even columns
+      else if (row % 2 === 0 && col % 2 === 0) {
+        tiles[row][col] = TILE_WALL;
+      }
+      else {
         tiles[row][col] = TILE_EMPTY;
       }
     }
@@ -25,6 +30,11 @@ export function createMap() {
   // Add blocks to non-border cells (except spawn areas)
   for (let row = 1; row < ROWS - 1; row++) {
     for (let col = 1; col < COLS - 1; col++) {
+      // Skip permanent walls
+      if (row % 2 === 0 && col % 2 === 0) {
+        continue;
+      }
+      
       // Keep corner spawn areas empty
       const isTopLeftSpawn = (row <= 2 && col <= 2);
       const isTopRightSpawn = (row <= 2 && col >= COLS - 3);
@@ -32,17 +42,9 @@ export function createMap() {
       const isBottomRightSpawn = (row >= ROWS - 3 && col >= COLS - 3);
       
       if (!isTopLeftSpawn && !isTopRightSpawn && !isBottomLeftSpawn && !isBottomRightSpawn) {
-        // Create corridors by keeping certain rows/cols clear
-        const isCorridor = (row % 2 === 0) || (col % 2 === 0);
-        
-        if (isCorridor) {
-          // This is a corridor cell → always keep EMPTY
-          tiles[row][col] = TILE_EMPTY;
-        } else {
-          // Non-corridor areas can optionally have blocks
-          if (Math.random() < 0.4) {
-            tiles[row][col] = TILE_BLOCK;
-          }
+        // Add destroyable blocks (with 50% probability)
+        if (Math.random() < 0.5) {
+          tiles[row][col] = TILE_BLOCK;
         }
       }
     }

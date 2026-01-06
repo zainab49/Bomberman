@@ -180,8 +180,8 @@ const GameScene = {
           this.map[row][col] = TILE_EMPTY;
           this.updateTileVisual(row, col);
           
-          // 80% chance to spawn a power-up where block was destroyed (increased for testing)
-          if (Math.random() < 0.8) {
+          // 40% chance to spawn a power-up where block was destroyed
+          if (Math.random() < 0.5) {
             const powerup = createRandomPowerup(row, col);
             this.powerups.push(powerup);
             console.log(`Created powerup ${powerup.getType()} at ${row},${col}`);
