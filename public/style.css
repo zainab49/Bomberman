@@ -204,18 +204,34 @@ body::after {
 .tile.player.frame-4 { background-position-x: -135px; }
 
 .tile.bomb {
-  background-image: url('items/bomb.png');
-  background-size: 225px 45px;
+  background-size: 45px 45px;
   background-repeat: no-repeat;
-  background-position: 0 center;
+  background-position: center;
   box-shadow: 0 0 10px rgba(255, 210, 141, 0.6);
 }
 
-.tile.bomb.frame-1 { background-position-x: 0; }
-.tile.bomb.frame-2 { background-position-x: -45px; }
-.tile.bomb.frame-3 { background-position-x: -90px; }
-.tile.bomb.frame-4 { background-position-x: -135px; }
-.tile.bomb.frame-5 { background-position-x: -180px; }
+.tile.bomb.bomb-black {
+  background-image: url('items/bomb-black.png');
+}
+
+.tile.bomb.bomb-red {
+  background-image: url('items/bomb-red.png');
+}
+
+.tile.bomb.exploding {
+  background-image: url('items/bomb-animation-exp.png');
+  background-size: 90px 45px;
+}
+
+.tile.bomb.exploding.frame-1 { background-position: 0 center; }
+.tile.bomb.exploding.frame-2 { background-position: -45px center; }
+
+.tile.bomb.exploding {
+  background-image: url('items/bomb-animation-exp.png');
+}
+
+.tile.bomb.exploding.frame-1 { background-position: 0 center; }
+.tile.bomb.exploding.frame-2 { background-position: -45px center; }
 
 .tile.explosion {
   background: #fff2a6;

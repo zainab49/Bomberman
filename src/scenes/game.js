@@ -366,7 +366,7 @@ const GameScene = {
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         if (this.tileElements[r] && this.tileElements[r][c]) {
-          this.tileElements[r][c].classList.remove('bomb', 'powerup-bomb', 'powerup-flame', 'powerup-speed', 'frame-1', 'frame-2', 'frame-3', 'frame-4');
+          this.tileElements[r][c].classList.remove('bomb', 'bomb-black', 'bomb-red', 'exploding', 'powerup-bomb', 'powerup-flame', 'powerup-speed', 'frame-1', 'frame-2', 'frame-3', 'frame-4');
         }
       }
     }
@@ -375,7 +375,19 @@ const GameScene = {
     for (let bomb of this.bombs) {
       const { row: bombRow, col: bombCol } = bomb.getPosition();
       if (this.tileElements[bombRow] && this.tileElements[bombRow][bombCol]) {
-        this.tileElements[bombRow][bombCol].classList.add('bomb');
+        const elapsed = 3 - bomb.timer; // Assuming default timer is 3
+        if (elapsed < 2.5) {
+          // Countdown phase: alternate between bomb-black and bomb-red every 0.5 seconds
+          const cycleTime = elapsed % 1.0; // 0-1 second cycle
+          const bombColor = cycleTime < 0.5 ? 'bomb-black' : 'bomb-red';
+          this.tileElements[bombRow][bombCol].classList.add('bomb', bombColor);
+        } else {
+          // Explosion phase: show explosion frames in last 0.5 seconds
+          const explodeProgress = (elapsed - 2.5) / 0.5;
+          const frameIndex = explodeProgress < 0.5 ? 1 : 2;
+          const frameClass = `frame-${frameIndex}`;
+          this.tileElements[bombRow][bombCol].classList.add('bomb', 'exploding', frameClass);
+        }
       }
     }
     
