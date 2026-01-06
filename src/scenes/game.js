@@ -21,7 +21,8 @@ const PLAYER_CHARACTER_CLASSES = [
   'player-character-mocha',
   'player-character-aqua',
   'player-character-fox',
-  'player-character-nova'
+  'player-character-nova',
+  'player-character-sky'
 ];
 
 const GameScene = {

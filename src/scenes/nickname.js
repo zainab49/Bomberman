@@ -30,7 +30,8 @@ const NicknameScene = {
       { id: "mocha", name: "Mocha", image: "characters/mocha.png" },
       { id: "aqua", name: "Aqua", image: "characters/aqua.png" },
       { id: "fox", name: "Fox", image: "characters/fox.png" },
-      { id: "nova", name: "Nova", image: "characters/nova.png" }
+      { id: "nova", name: "Nova", image: "characters/nova.png" },
+      { id: "sky", name: "Sky", image: "characters/sky.png" }
     ];
     this.selectedCharacterId = this.characters[0].id;
     
