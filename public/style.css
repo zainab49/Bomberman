@@ -139,6 +139,7 @@ body::after {
   image-rendering: pixelated;
 }
 
+
 .tile.player.player-character-mystic, .player-sprite.player-character-mystic {
   background-image: url('characters/mystic.png');
 }

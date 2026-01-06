@@ -135,6 +135,14 @@ export class Player {
       // Player dies but has lives left - start respawn process
       this.isAlive = false;
       this.respawnTimer = 2.0; // 2 second respawn delay
+      // Immediately reposition to spawn and show dead visual
+      this.rowPrecise = this.spawnRow;
+      this.colPrecise = this.spawnCol;
+      this.row = this.spawnRow;
+      this.col = this.spawnCol;
+      this.lastMoveDir = 'down';
+      this.targetRow = null;
+      this.targetCol = null;
     } else {
       // Game over for this player
       console.log("Game Over!");
@@ -148,7 +156,10 @@ export class Player {
     this.isAlive = true;
     this.row = this.spawnRow;
     this.col = this.spawnCol;
+    this.rowPrecise = this.spawnRow;
+    this.colPrecise = this.spawnCol;
     this.lastBombPos = null;
+    this.lastMoveDir = 'down';
     console.log(`Player respawned! Lives: ${this.lives}`);
   }
 
