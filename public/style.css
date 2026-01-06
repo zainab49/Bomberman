@@ -968,19 +968,22 @@ body::after {
 
 /* Power-up Styles */
 .tile.powerup-bomb {
-  background: #ff9800;
-  /* Orange for bomb powerup */
-  box-shadow: inset 0 0 8px rgba(245, 124, 0, 0.8);
+  background-image: url('items/extra-bomb.png');
+  background-size: 45px 45px;
+  background-repeat: no-repeat;
+  background-position: center center;
 }
 
 .tile.powerup-flame {
-  background: #f44336;
-  /* Red for flame powerup */
-  box-shadow: inset 0 0 8px rgba(198, 40, 40, 0.8);
+  background-image: url('items/range.png');
+  background-size: 45px 45px;
+  background-repeat: no-repeat;
+  background-position: center center;
 }
 
 .tile.powerup-speed {
-  background: #4caf50;
-  /* Green for speed powerup */
-  box-shadow: inset 0 0 8px rgba(46, 125, 50, 0.8);
+  background-image: url('items/speed.png');
+  background-size: 45px 45px;
+  background-repeat: no-repeat;
+  background-position: center center;
 }
