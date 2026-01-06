@@ -5,7 +5,24 @@ import { Bomb } from '../game/bomb.js';
 import { createRandomPowerup, POWERUP_BOMB, POWERUP_FLAME, POWERUP_SPEED } from '../game/powerup.js';
 import { isKeyDown } from '../framework/input.js';
 import { setScene } from '../framework/state.js';
-import NicknameScene from './nickname.js';
+import NicknameScene, { playerCharacter } from './nickname.js';
+
+const PLAYER_CHARACTER_CLASSES = [
+  'player-character-mystic',
+  'player-character-frost',
+  'player-character-aero',
+  'player-character-chestnut',
+  'player-character-sage',
+  'player-character-ninja',
+  'player-character-ivy',
+  'player-character-violet',
+  'player-character-mint',
+  'player-character-goldie',
+  'player-character-mocha',
+  'player-character-aqua',
+  'player-character-fox',
+  'player-character-nova'
+];
 
 const GameScene = {
   init() {
@@ -60,7 +77,11 @@ const GameScene = {
     }
     
     // Add player class to initial position
-    this.tileElements[this.playerRow][this.playerCol].classList.add('player');
+    this.tileElements[this.playerRow][this.playerCol].classList.add(
+      'player',
+      `player-character-${playerCharacter}`,
+      'player-dir-down'
+    );
     
     // Create game over modal (hidden initially)
     this.gameOverModal = create("div", {
@@ -242,7 +263,11 @@ const GameScene = {
     }
     
     // Add player to starting position
-    this.tileElements[this.playerRow][this.playerCol].classList.add('player');
+    this.tileElements[this.playerRow][this.playerCol].classList.add(
+      'player',
+      `player-character-${playerCharacter}`,
+      'player-dir-down'
+    );
     
     // Hide game over modal
     this.gameOverModal.style.display = "none";
@@ -306,10 +331,20 @@ const GameScene = {
     this.livesDisplay.textContent = `Lives: ${this.player.lives}`;
     
     const { row, col } = this.player.getPosition();
+    const playerDir = this.player.getDirection();
+    const playerMoving = this.player.getIsMoving();
+    const playerClasses = [
+      'player-dir-up',
+      'player-dir-down',
+      'player-dir-left',
+      'player-dir-right',
+      'moving',
+      ...PLAYER_CHARACTER_CLASSES
+    ];
     
     // Remove player class from previous position
     if (this.tileElements[this.playerRow] && this.tileElements[this.playerRow][this.playerCol]) {
-      this.tileElements[this.playerRow][this.playerCol].classList.remove('player');
+      this.tileElements[this.playerRow][this.playerCol].classList.remove('player', ...playerClasses);
     }
     
     // Clear old bomb and powerup classes from all tiles
@@ -339,7 +374,17 @@ const GameScene = {
     
     // Add player class to new position (only if alive)
     if (this.player.isAlive && this.tileElements[row] && this.tileElements[row][col]) {
-      this.tileElements[row][col].classList.add('player');
+      const playerTile = this.tileElements[row][col];
+      playerTile.classList.add(
+        'player',
+        `player-character-${playerCharacter}`,
+        `player-dir-${playerDir}`
+      );
+      if (playerMoving) {
+        playerTile.classList.add('moving');
+      } else {
+        playerTile.classList.remove('moving');
+      }
     }
     
     // Update tracked position

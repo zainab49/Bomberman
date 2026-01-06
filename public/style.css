@@ -61,7 +61,90 @@ body {
 }
 
 .tile.player {
-  background: red;
+  --frame-size: 32px;
+  --frame-count: 4;
+  --frame-rows: 4;
+  background-repeat: no-repeat;
+  background-position-x: 0;
+  background-position-y: 0;
+  background-size: calc(var(--frame-size) * var(--frame-count)) calc(var(--frame-size) * var(--frame-rows));
+  image-rendering: pixelated;
+}
+
+.tile.player.player-character-mystic {
+  background-image: url('characters/mystic.png');
+}
+
+.tile.player.player-character-frost {
+  background-image: url('characters/frost.png');
+}
+
+.tile.player.player-character-aero {
+  background-image: url('characters/aero.png');
+}
+
+.tile.player.player-character-chestnut {
+  background-image: url('characters/chestnut.png');
+}
+
+.tile.player.player-character-sage {
+  background-image: url('characters/sage.png');
+}
+
+.tile.player.player-character-ninja {
+  background-image: url('characters/ninja.png');
+}
+
+.tile.player.player-character-ivy {
+  background-image: url('characters/ivy.png');
+}
+
+.tile.player.player-character-violet {
+  background-image: url('characters/violet.png');
+}
+
+.tile.player.player-character-mint {
+  background-image: url('characters/mint.png');
+}
+
+.tile.player.player-character-goldie {
+  background-image: url('characters/goldie.png');
+}
+
+.tile.player.player-character-mocha {
+  background-image: url('characters/mocha.png');
+}
+
+.tile.player.player-character-aqua {
+  background-image: url('characters/aqua.png');
+}
+
+.tile.player.player-character-fox {
+  background-image: url('characters/fox.png');
+}
+
+.tile.player.player-character-nova {
+  background-image: url('characters/nova.png');
+}
+
+.tile.player.player-dir-down {
+  background-position-y: 0;
+}
+
+.tile.player.player-dir-left {
+  background-position-y: calc(var(--frame-size) * -1);
+}
+
+.tile.player.player-dir-right {
+  background-position-y: calc(var(--frame-size) * -2);
+}
+
+.tile.player.player-dir-up {
+  background-position-y: calc(var(--frame-size) * -3);
+}
+
+.tile.player.moving {
+  animation: player-walk 0.45s steps(var(--frame-count)) infinite;
 }
 
 .tile.bomb {
@@ -176,6 +259,122 @@ body {
 
 .input-group {
   margin-bottom: 2rem;
+}
+
+.character-select {
+  margin-bottom: 2rem;
+  text-align: center;
+}
+
+.character-title {
+  font-size: 1.1rem;
+  color: #ffd700;
+  margin-bottom: 1rem;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  text-shadow: 2px 2px 0px #000;
+}
+
+.character-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(120px, 1fr));
+  gap: 1rem;
+}
+
+.character-option {
+  background: #111;
+  border: 3px solid #666;
+  padding: 0.8rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: 'Courier New', monospace;
+}
+
+.character-option.selected {
+  border-color: #ffd700;
+  box-shadow: 0 0 10px rgba(255, 215, 0, 0.4);
+  transform: translateY(-2px);
+}
+
+.character-option:hover {
+  border-color: #ff6b35;
+}
+
+.character-name {
+  color: #ffd700;
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.character-preview {
+  width: 64px;
+  height: 64px;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  background-size: 256px 256px;
+  image-rendering: pixelated;
+}
+
+.character-preview.character-mystic {
+  background-image: url('characters/mystic.png');
+}
+
+.character-preview.character-frost {
+  background-image: url('characters/frost.png');
+}
+
+.character-preview.character-aero {
+  background-image: url('characters/aero.png');
+}
+
+.character-preview.character-chestnut {
+  background-image: url('characters/chestnut.png');
+}
+
+.character-preview.character-sage {
+  background-image: url('characters/sage.png');
+}
+
+.character-preview.character-ninja {
+  background-image: url('characters/ninja.png');
+}
+
+.character-preview.character-ivy {
+  background-image: url('characters/ivy.png');
+}
+
+.character-preview.character-violet {
+  background-image: url('characters/violet.png');
+}
+
+.character-preview.character-mint {
+  background-image: url('characters/mint.png');
+}
+
+.character-preview.character-goldie {
+  background-image: url('characters/goldie.png');
+}
+
+.character-preview.character-mocha {
+  background-image: url('characters/mocha.png');
+}
+
+.character-preview.character-aqua {
+  background-image: url('characters/aqua.png');
+}
+
+.character-preview.character-fox {
+  background-image: url('characters/fox.png');
+}
+
+.character-preview.character-nova {
+  background-image: url('characters/nova.png');
 }
 
 .nickname-input {
@@ -598,66 +797,6 @@ body {
   }
 }
 
-.map {
-  display: grid;
-  grid-template-columns: repeat(13, 32px);
-  gap: 0;
-  margin: 20px auto;
-  width: fit-content;
-}
-
-.lives-display {
-  text-align: center;
-  font-size: 18px;
-  font-weight: bold;
-  margin: 10px 0;
-  color: #333;
-}
-
-.tile {
-  width: 32px;
-  height: 32px;
-  border: 1px solid #333;
-}
-
-.tile.wall {
-  background: gray;
-}
-
-.tile.empty {
-  background: black;
-}
-
-.tile.player {
-  background: red;
-}
-
-.tile.bomb {
-  background: orange;
-}
-
-.tile.explosion {
-  background: yellow;
-  animation: explode 0.3s ease-out;
-}
-
-@keyframes explode {
-  0% {
-    background: yellow;
-    transform: scale(1);
-  }
-
-  50% {
-    background: white;
-    transform: scale(1.2);
-  }
-
-  100% {
-    background: yellow;
-    transform: scale(1);
-  }
-}
-
 /* Game Over Modal Styles */
 .game-over-modal {
   position: fixed;
@@ -748,4 +887,14 @@ body {
   background: #4caf50;
   /* Green for speed powerup */
   box-shadow: inset 0 0 8px rgba(46, 125, 50, 0.8);
+}
+
+@keyframes player-walk {
+  from {
+    background-position-x: 0;
+  }
+
+  to {
+    background-position-x: calc(var(--frame-size) * (var(--frame-count) - 1) * -1);
+  }
 }

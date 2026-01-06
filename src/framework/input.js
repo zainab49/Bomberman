@@ -5,16 +5,18 @@ const justPressed = {};
 export function initInput() {
   // Add keydown event listener
   document.addEventListener('keydown', (event) => {
-    if (!keys[event.key]) {
-      justPressed[event.key] = true;
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    if (!keys[key]) {
+      justPressed[key] = true;
     }
-    keys[event.key] = true;
+    keys[key] = true;
   });
   
   // Add keyup event listener
   document.addEventListener('keyup', (event) => {
-    keys[event.key] = false;
-    justPressed[event.key] = false;
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    keys[key] = false;
+    justPressed[key] = false;
   });
 }
 

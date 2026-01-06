@@ -2,8 +2,9 @@ import { getRoot, clear, create } from '../framework/dom.js';
 import { setScene } from '../framework/state.js';
 import LobbyScene from './lobby.js';
 
-// Global variable to store nickname
+// Global variables to store nickname and character choice
 let playerNickname = "";
+let playerCharacter = "mystic";
 
 const NicknameScene = {
   init() {
@@ -15,6 +16,23 @@ const NicknameScene = {
 
   createUI() {
     const root = getRoot();
+    this.characters = [
+      { id: "mystic", name: "Mystic", image: "characters/mystic.png" },
+      { id: "frost", name: "Frost", image: "characters/frost.png" },
+      { id: "aero", name: "Aero", image: "characters/aero.png" },
+      { id: "chestnut", name: "Chestnut", image: "characters/chestnut.png" },
+      { id: "sage", name: "Sage", image: "characters/sage.png" },
+      { id: "ninja", name: "Ninja", image: "characters/ninja.png" },
+      { id: "ivy", name: "Ivy", image: "characters/ivy.png" },
+      { id: "violet", name: "Violet", image: "characters/violet.png" },
+      { id: "mint", name: "Mint", image: "characters/mint.png" },
+      { id: "goldie", name: "Goldie", image: "characters/goldie.png" },
+      { id: "mocha", name: "Mocha", image: "characters/mocha.png" },
+      { id: "aqua", name: "Aqua", image: "characters/aqua.png" },
+      { id: "fox", name: "Fox", image: "characters/fox.png" },
+      { id: "nova", name: "Nova", image: "characters/nova.png" }
+    ];
+    this.selectedCharacterId = this.characters[0].id;
     
     // Main container
     const container = create("div", {
@@ -68,6 +86,51 @@ const NicknameScene = {
       text: "Please enter a valid nickname (2-12 characters)",
       classes: "error-message",
       parent: inputGroup
+    });
+
+    // Character select
+    const characterSelect = create("div", {
+      classes: "character-select",
+      parent: formContainer
+    });
+
+    create("h3", {
+      text: "Choose Your Character",
+      classes: "character-title",
+      parent: characterSelect
+    });
+
+    const characterOptions = create("div", {
+      classes: "character-options",
+      parent: characterSelect
+    });
+
+    this.characterButtons = this.characters.map((character, index) => {
+      const classes = ["character-option"];
+      if (index === 0) {
+        classes.push("selected");
+      }
+      const button = create("button", {
+        classes,
+        attributes: { type: "button" },
+        parent: characterOptions,
+        events: {
+          click: () => this.selectCharacter(character.id)
+        }
+      });
+
+      create("div", {
+        classes: ["character-preview", `character-${character.id}`],
+        parent: button
+      });
+
+      create("div", {
+        text: character.name,
+        classes: "character-name",
+        parent: button
+      });
+
+      return button;
     });
 
     this.startButton = create("button", {
@@ -155,6 +218,18 @@ const NicknameScene = {
     }
   },
 
+  selectCharacter(characterId) {
+    this.selectedCharacterId = characterId;
+    this.characterButtons.forEach((button, index) => {
+      const isSelected = this.characters[index].id === characterId;
+      if (isSelected) {
+        button.classList.add('selected');
+      } else {
+        button.classList.remove('selected');
+      }
+    });
+  },
+
   handleStartGame() {
     const nickname = this.nicknameInput.value.trim();
     
@@ -177,6 +252,7 @@ const NicknameScene = {
     this.startButton.textContent = "Starting...";
     
     playerNickname = nickname;
+    playerCharacter = this.selectedCharacterId;
     
     // Small delay for better UX
     setTimeout(() => {
@@ -194,4 +270,4 @@ const NicknameScene = {
 };
 
 export default NicknameScene;
-export { playerNickname };
+export { playerNickname, playerCharacter };

@@ -1,4 +1,4 @@
-import { isKeyDown, isKeyJustPressed } from '../framework/input.js';
+import { isKeyDown } from '../framework/input.js';
 import { isWalkable } from './map.js';
 
 export class Player {
@@ -13,6 +13,8 @@ export class Player {
     this.respawnTimer = 0;   // Timer for respawn delay
     this.spawnRow = row;     // Remember spawn position
     this.spawnCol = col;     // Remember spawn position
+    this.lastMoveDir = 'down';
+    this.isMoving = false;
     
     // Power-up stats
     this.maxBombs = 1;       // How many bombs can be placed at once
@@ -33,25 +35,36 @@ export class Player {
 
     this.timeSinceLastMove += dt;
     
-    // Only allow movement if enough time has passed
-    if (this.timeSinceLastMove < this.moveDelay) {
-      return;
-    }
-
     let newRow = this.row;
     let newCol = this.col;
+    let attemptedMove = false;
 
     // Simple input checking - one direction only
-    if (isKeyDown('ArrowUp')) {
+    if (isKeyDown('w')) {
       newRow--;
-    } else if (isKeyDown('ArrowDown')) {
+      attemptedMove = true;
+      this.lastMoveDir = 'up';
+    } else if (isKeyDown('s')) {
       newRow++;
-    } else if (isKeyDown('ArrowLeft')) {
+      attemptedMove = true;
+      this.lastMoveDir = 'down';
+    } else if (isKeyDown('a')) {
       newCol--;
-    } else if (isKeyDown('ArrowRight')) {
+      attemptedMove = true;
+      this.lastMoveDir = 'left';
+    } else if (isKeyDown('d')) {
       newCol++;
+      attemptedMove = true;
+      this.lastMoveDir = 'right';
     } else {
       // No input detected, don't move
+      this.isMoving = false;
+      return;
+    }
+    this.isMoving = attemptedMove;
+
+    // Only allow movement if enough time has passed
+    if (this.timeSinceLastMove < this.moveDelay) {
       return;
     }
 
@@ -71,6 +84,14 @@ export class Player {
 
   getPosition() {
     return { row: this.row, col: this.col };
+  }
+
+  getDirection() {
+    return this.lastMoveDir;
+  }
+
+  getIsMoving() {
+    return this.isMoving;
   }
 
   takeDamage() {
