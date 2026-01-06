@@ -24,7 +24,7 @@ body {
 
 .map {
   display: grid;
-  grid-template-columns: repeat(13, 32px);
+  grid-template-columns: repeat(13, 45px);
   gap: 0;
   margin: 20px auto;
   width: fit-content;
@@ -39,14 +39,14 @@ body {
 }
 
 .tile {
-  width: 32px;
-  height: 32px;
+  width: 45px;
+  height: 45px;
   border: 1px solid #333;
 }
 
 .tile.wall {
   background-image: url('tiles/wall-variant.png');
-  background-size: 32px 32px;
+  background-size: 45px 45px;
   background-repeat: no-repeat;
 }
 
@@ -56,12 +56,12 @@ body {
 
 .tile.block {
   background-image: url('tiles/block-variant.png');
-  background-size: 32px 32px;
+  background-size: 45px 45px;
   background-repeat: no-repeat;
 }
 
 .tile.player {
-  --frame-size: 32px;
+  --frame-size: 45px;
   --frame-count: 4;
   --frame-rows: 4;
   background-repeat: no-repeat;
