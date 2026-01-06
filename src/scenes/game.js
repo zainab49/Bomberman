@@ -35,6 +35,8 @@ const GameScene = {
     this.playerRow = 1;
     this.playerCol = 1;
     this.gameOver = false;
+    this.animationTime = 0;
+    this.frameDuration = 0.15; // 0.15 seconds per frame
     
     const root = getRoot();
     clear(root);
@@ -81,7 +83,8 @@ const GameScene = {
     this.tileElements[this.playerRow][this.playerCol].classList.add(
       'player',
       `player-character-${playerCharacter}`,
-      'player-dir-down'
+      'player-dir-down',
+      'frame-1'
     );
     
     // Create game over modal (hidden initially)
@@ -267,7 +270,8 @@ const GameScene = {
     this.tileElements[this.playerRow][this.playerCol].classList.add(
       'player',
       `player-character-${playerCharacter}`,
-      'player-dir-down'
+      'player-dir-down',
+      'frame-1'
     );
     
     // Hide game over modal
@@ -281,6 +285,13 @@ const GameScene = {
     }
     
     this.player.update(dt, this.map, this);
+    
+    // Update animation time
+    if (isKeyDown('w') || isKeyDown('s') || isKeyDown('a') || isKeyDown('d')) {
+      this.animationTime += dt;
+    } else {
+      this.animationTime = 0; // Reset when not moving
+    }
     
     // Update all bombs
     for (let bomb of this.bombs) {
@@ -333,13 +344,16 @@ const GameScene = {
     
     const { row, col } = this.player.getPosition();
     const playerDir = this.player.getDirection();
-    const playerMoving = this.player.getIsMoving();
+    const playerMoving = isKeyDown('w') || isKeyDown('s') || isKeyDown('a') || isKeyDown('d');
+    const totalFrames = 4;
+    const frameIndex = playerMoving ? Math.floor((this.animationTime / this.frameDuration) % totalFrames) + 1 : 1;
+    const frameClass = `frame-${frameIndex}`;
     const playerClasses = [
       'player-dir-up',
       'player-dir-down',
       'player-dir-left',
       'player-dir-right',
-      'moving',
+      frameClass,
       ...PLAYER_CHARACTER_CLASSES
     ];
     
@@ -352,7 +366,7 @@ const GameScene = {
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         if (this.tileElements[r] && this.tileElements[r][c]) {
-          this.tileElements[r][c].classList.remove('bomb', 'powerup-bomb', 'powerup-flame', 'powerup-speed');
+          this.tileElements[r][c].classList.remove('bomb', 'powerup-bomb', 'powerup-flame', 'powerup-speed', 'frame-1', 'frame-2', 'frame-3', 'frame-4');
         }
       }
     }
@@ -379,13 +393,9 @@ const GameScene = {
       playerTile.classList.add(
         'player',
         `player-character-${playerCharacter}`,
-        `player-dir-${playerDir}`
+        `player-dir-${playerDir}`,
+        frameClass
       );
-      if (playerMoving) {
-        playerTile.classList.add('moving');
-      } else {
-        playerTile.classList.remove('moving');
-      }
     }
     
     // Update tracked position

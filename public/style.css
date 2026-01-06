@@ -198,9 +198,10 @@ body::after {
   background-position-y: calc(var(--frame-size) * -3);
 }
 
-.tile.player.moving {
-  animation: player-walk 0.45s steps(var(--frame-count)) infinite;
-}
+.tile.player.frame-1 { background-position-x: 0; }
+.tile.player.frame-2 { background-position-x: -45px; }
+.tile.player.frame-3 { background-position-x: -90px; }
+.tile.player.frame-4 { background-position-x: -135px; }
 
 .tile.bomb {
   background-image: url('items/bomb.png');
@@ -957,14 +958,4 @@ body::after {
   background: #4caf50;
   /* Green for speed powerup */
   box-shadow: inset 0 0 8px rgba(46, 125, 50, 0.8);
-}
-
-@keyframes player-walk {
-  from {
-    background-position-x: 0;
-  }
-
-  to {
-    background-position-x: calc(var(--frame-size) * (var(--frame-count) - 1) * -1);
-  }
 }
