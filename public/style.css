@@ -233,9 +233,18 @@ body::after {
 .tile.bomb.exploding.frame-1 { background-position: 0 center; }
 .tile.bomb.exploding.frame-2 { background-position: -45px center; }
 
-.tile.explosion {
-  background: #fff2a6;
-  animation: explode 0.3s ease-out;
+.tile.fire {
+  background-size: 45px 45px;
+  background-repeat: no-repeat;
+  background-position: center center;
+}
+
+.tile.fire.fire-1 {
+  background-image: url('items/fire1.png');
+}
+
+.tile.fire.fire-2 {
+  background-image: url('items/fire2.png');
 }
 
 

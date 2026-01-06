@@ -31,6 +31,7 @@ const GameScene = {
     this.player = new Player(1, 1);
     this.bombs = [];
     this.powerups = [];  // Track power-ups on the map
+    this.explosions = []; // Track active explosions
     this.tileElements = [];
     this.playerRow = 1;
     this.playerCol = 1;
@@ -208,15 +209,19 @@ const GameScene = {
       }
     }
 
-    // Visual explosion effect (temporary)
+    // Show fire animation effect
     if (this.tileElements[row] && this.tileElements[row][col]) {
       const tile = this.tileElements[row][col];
-      tile.classList.add('explosion');
-      
-      // Remove explosion visual after short delay
-      setTimeout(() => {
-        tile.classList.remove('explosion');
-      }, 300);
+      // Remove bomb classes to prevent interference with fire display
+      tile.classList.remove('bomb', 'bomb-black', 'bomb-red', 'exploding', 'frame-1', 'frame-2');
+      // Track this explosion for animation
+      this.explosions.push({
+        row: row,
+        col: col,
+        timer: 0.6, // Show fire for 0.6 seconds
+        tile: tile
+      });
+      tile.classList.add('fire', 'fire-1');
     }
   },
 
@@ -297,6 +302,23 @@ const GameScene = {
     for (let bomb of this.bombs) {
       bomb.update(dt);
     }
+
+    // Update explosions
+    for (let i = this.explosions.length - 1; i >= 0; i--) {
+      const explosion = this.explosions[i];
+      explosion.timer -= dt;
+      if (explosion.timer <= 0) {
+        // Remove fire animation
+        explosion.tile.classList.remove('fire', 'fire-1', 'fire-2');
+        this.explosions.splice(i, 1);
+      } else {
+        // Animate fire frames (alternate between fire-1 and fire-2 images)
+        const frameProgress = (0.6 - explosion.timer) / 0.6;
+        const fireImage = frameProgress < 0.5 ? 'fire-1' : 'fire-2';
+        explosion.tile.classList.remove('fire-1', 'fire-2');
+        explosion.tile.classList.add('fire', fireImage);
+      }
+    }
     
     // Check for expired bombs and create explosions
     for (let i = this.bombs.length - 1; i >= 0; i--) {
@@ -366,7 +388,10 @@ const GameScene = {
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         if (this.tileElements[r] && this.tileElements[r][c]) {
-          this.tileElements[r][c].classList.remove('bomb', 'bomb-black', 'bomb-red', 'exploding', 'powerup-bomb', 'powerup-flame', 'powerup-speed', 'frame-1', 'frame-2', 'frame-3', 'frame-4');
+          // Don't remove frame classes if tile has fire animation
+          if (!this.tileElements[r][c].classList.contains('fire')) {
+            this.tileElements[r][c].classList.remove('bomb', 'bomb-black', 'bomb-red', 'exploding', 'powerup-bomb', 'powerup-flame', 'powerup-speed', 'frame-1', 'frame-2', 'frame-3', 'frame-4');
+          }
         }
       }
     }
