@@ -1,4 +1,19 @@
 /* === GLOBAL STYLES === */
+:root {
+  --forest-night: #07140e;
+  --forest-deep: #0f2418;
+  --forest-glade: #1f3f2b;
+  --forest-moss: #3d6b4b;
+  --fae-glow: #9bf4c1;
+  --fae-bloom: #f5dcff;
+  --fae-gold: #ffd28d;
+  --fae-ember: #ffae6b;
+  --ink: #0b0f0d;
+  --mist: #d9f2e4;
+  --bark: #2a1a14;
+  --stone: #1c1f1b;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -6,20 +21,48 @@
 }
 
 body {
-  font-family: 'Courier New', monospace;
-  background: #1a1a1a;
+  font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
+  background: radial-gradient(circle at 10% 15%, rgba(155, 244, 193, 0.2), transparent 38%),
+    radial-gradient(circle at 80% 20%, rgba(245, 220, 255, 0.22), transparent 42%),
+    radial-gradient(circle at 35% 85%, rgba(255, 210, 141, 0.16), transparent 45%),
+    linear-gradient(160deg, rgba(15, 36, 24, 0.8), transparent 55%),
+    var(--forest-night);
   background-image:
-    radial-gradient(circle at 25% 25%, #333 2px, transparent 2px),
-    radial-gradient(circle at 75% 75%, #333 2px, transparent 2px);
-  background-size: 40px 40px;
+    radial-gradient(circle at 25% 25%, rgba(155, 244, 193, 0.15) 2px, transparent 2px),
+    radial-gradient(circle at 75% 75%, rgba(245, 220, 255, 0.12) 2px, transparent 2px);
+  background-size: 56px 56px;
   min-height: 100vh;
-  color: #fff;
+  color: var(--mist);
+  overflow-x: hidden;
 }
 
 #app {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  position: relative;
+  z-index: 1;
+}
+
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+body::before {
+  background: radial-gradient(circle at 20% 30%, rgba(155, 244, 193, 0.18), transparent 45%),
+    radial-gradient(circle at 70% 70%, rgba(245, 220, 255, 0.18), transparent 50%);
+  opacity: 0.8;
+}
+
+body::after {
+  background: radial-gradient(circle at 15% 60%, rgba(255, 210, 141, 0.12), transparent 55%),
+    radial-gradient(circle at 90% 40%, rgba(155, 244, 193, 0.12), transparent 50%);
+  opacity: 0.6;
 }
 
 .map {
@@ -28,6 +71,9 @@ body {
   gap: 0;
   margin: 20px auto;
   width: fit-content;
+  border: 2px solid rgba(155, 244, 193, 0.3);
+  box-shadow: 0 0 18px rgba(155, 244, 193, 0.25), 0 0 30px rgba(245, 220, 255, 0.2);
+  background: rgba(8, 18, 13, 0.7);
 }
 
 .lives-display {
@@ -35,29 +81,34 @@ body {
   font-size: 18px;
   font-weight: bold;
   margin: 10px 0;
-  color: #333;
+  color: var(--fae-glow);
+  text-shadow: 0 0 12px rgba(155, 244, 193, 0.5);
 }
 
 .tile {
   width: 45px;
   height: 45px;
-  border: 1px solid #333;
+  border: 1px solid rgba(155, 244, 193, 0.12);
 }
 
 .tile.wall {
   background-image: url('tiles/wall-variant.png');
   background-size: 45px 45px;
   background-repeat: no-repeat;
+  box-shadow: inset 0 0 12px rgba(11, 15, 13, 0.6);
 }
 
 .tile.empty {
-  background: black;
+  background: radial-gradient(circle at 30% 30%, rgba(155, 244, 193, 0.12), transparent 55%),
+    radial-gradient(circle at 70% 70%, rgba(245, 220, 255, 0.08), transparent 60%),
+    var(--forest-deep);
 }
 
 .tile.block {
   background-image: url('tiles/block-variant.png');
   background-size: 45px 45px;
   background-repeat: no-repeat;
+  box-shadow: inset 0 0 10px rgba(7, 20, 14, 0.5);
 }
 
 .tile.player {
@@ -148,11 +199,12 @@ body {
 }
 
 .tile.bomb {
-  background: orange;
+  background: radial-gradient(circle at 30% 30%, #fff7c7, var(--fae-ember));
+  box-shadow: 0 0 10px rgba(255, 210, 141, 0.6);
 }
 
 .tile.explosion {
-  background: yellow;
+  background: #fff2a6;
   animation: explode 0.3s ease-out;
 }
 
@@ -171,50 +223,50 @@ body {
 .game-title {
   font-size: 4rem;
   font-weight: bold;
-  color: #ff6b35;
+  color: var(--fae-glow);
   text-shadow:
-    3px 3px 0px #000,
-    6px 6px 0px #ff4500;
+    2px 2px 0px var(--ink),
+    8px 8px 0px rgba(155, 244, 193, 0.25);
   margin-bottom: 0.5rem;
   letter-spacing: 4px;
-  font-family: 'Courier New', monospace;
+  font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
   text-transform: uppercase;
 }
 
 .game-subtitle {
   font-size: 1.2rem;
-  color: #ffd700;
+  color: var(--fae-bloom);
   margin-bottom: 2rem;
   font-weight: bold;
   text-transform: uppercase;
   letter-spacing: 2px;
-  text-shadow: 2px 2px 0px #000;
+  text-shadow: 2px 2px 0px var(--ink);
 }
 
 .test-start-button {
   padding: 1.5rem 3rem;
   font-size: 1.4rem;
   font-weight: bold;
-  color: #000;
-  background: #00ff00;
-  border: 4px solid #000;
+  color: var(--ink);
+  background: linear-gradient(135deg, var(--fae-glow), var(--fae-gold));
+  border: 4px solid var(--ink);
   cursor: pointer;
   transition: all 0.2s ease;
   text-transform: uppercase;
   letter-spacing: 2px;
-  font-family: 'Courier New', monospace;
+  font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
   box-shadow:
-    6px 6px 0px #008800,
-    12px 12px 0px #000;
+    6px 6px 0px var(--forest-glade),
+    12px 12px 0px var(--ink);
   margin-bottom: 2rem;
 }
 
 .test-start-button:hover {
-  background: #44ff44;
+  background: linear-gradient(135deg, #c7ffd9, #ffe5b3);
   transform: translate(3px, 3px);
   box-shadow:
-    3px 3px 0px #008800,
-    6px 6px 0px #000;
+    3px 3px 0px var(--forest-glade),
+    6px 6px 0px var(--ink);
 }
 
 .test-start-button:active {
@@ -223,12 +275,12 @@ body {
 }
 
 .nickname-form {
-  background: #000;
+  background: rgba(15, 36, 24, 0.85);
   padding: 4rem;
-  border: 4px solid #ff6b35;
+  border: 4px solid var(--fae-glow);
   box-shadow:
-    0 0 20px rgba(255, 107, 53, 0.5),
-    inset 0 0 20px rgba(255, 107, 53, 0.1);
+    0 0 24px rgba(155, 244, 193, 0.35),
+    inset 0 0 24px rgba(245, 220, 255, 0.12);
   max-width: 600px;
   width: 90%;
   position: relative;
@@ -242,19 +294,19 @@ body {
   left: -8px;
   right: -8px;
   bottom: -8px;
-  background: linear-gradient(45deg, #ff6b35, #ffd700, #ff6b35);
+  background: linear-gradient(45deg, var(--fae-glow), var(--fae-bloom), var(--fae-glow));
   z-index: -1;
-  border: 2px solid #000;
+  border: 2px solid var(--ink);
 }
 
 .form-title {
   font-size: 1.8rem;
-  color: #ffd700;
+  color: var(--fae-bloom);
   margin-bottom: 2rem;
   font-weight: bold;
   text-transform: uppercase;
   letter-spacing: 2px;
-  text-shadow: 2px 2px 0px #000;
+  text-shadow: 2px 2px 0px var(--ink);
 }
 
 .input-group {
@@ -283,8 +335,8 @@ body {
 }
 
 .character-option {
-  background: #111;
-  border: 3px solid #666;
+  background: rgba(7, 20, 14, 0.8);
+  border: 3px solid rgba(155, 244, 193, 0.3);
   padding: 0.8rem;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -292,21 +344,21 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 0.5rem;
-  font-family: 'Courier New', monospace;
+  font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
 }
 
 .character-option.selected {
-  border-color: #ffd700;
-  box-shadow: 0 0 10px rgba(255, 215, 0, 0.4);
+  border-color: var(--fae-gold);
+  box-shadow: 0 0 12px rgba(255, 210, 141, 0.4);
   transform: translateY(-2px);
 }
 
 .character-option:hover {
-  border-color: #ff6b35;
+  border-color: var(--fae-bloom);
 }
 
 .character-name {
-  color: #ffd700;
+  color: var(--fae-bloom);
   font-size: 0.9rem;
   text-transform: uppercase;
   letter-spacing: 1px;
@@ -381,12 +433,12 @@ body {
   width: 100%;
   padding: 1rem 1.5rem;
   font-size: 1.2rem;
-  border: 3px solid #666;
-  background: #222;
-  color: #fff;
+  border: 3px solid rgba(155, 244, 193, 0.4);
+  background: rgba(11, 15, 13, 0.9);
+  color: var(--mist);
   outline: none;
   transition: all 0.3s ease;
-  font-family: 'Courier New', monospace;
+  font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
   text-transform: uppercase;
   letter-spacing: 1px;
 }
@@ -398,10 +450,10 @@ body {
 }
 
 .nickname-input:focus {
-  border-color: #ffd700;
+  border-color: var(--fae-glow);
   box-shadow:
-    0 0 10px rgba(255, 215, 0, 0.5),
-    inset 0 0 10px rgba(255, 215, 0, 0.1);
+    0 0 10px rgba(155, 244, 193, 0.5),
+    inset 0 0 10px rgba(245, 220, 255, 0.15);
 }
 
 .nickname-input.error {
@@ -445,25 +497,25 @@ body {
   padding: 1.2rem 2rem;
   font-size: 1.3rem;
   font-weight: bold;
-  color: #000;
-  background: #ffd700;
-  border: 3px solid #000;
+  color: var(--ink);
+  background: linear-gradient(135deg, var(--fae-bloom), #ffffff);
+  border: 3px solid var(--ink);
   cursor: pointer;
   transition: all 0.2s ease;
   text-transform: uppercase;
   letter-spacing: 2px;
-  font-family: 'Courier New', monospace;
+  font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
   box-shadow:
-    4px 4px 0px #ff6b35,
-    8px 8px 0px #000;
+    4px 4px 0px var(--forest-glade),
+    8px 8px 0px var(--ink);
 }
 
 .start-button:hover {
-  background: #ffed4e;
+  background: linear-gradient(135deg, #ffe9ff, #ffffff);
   transform: translate(2px, 2px);
   box-shadow:
-    2px 2px 0px #ff6b35,
-    4px 4px 0px #000;
+    2px 2px 0px var(--forest-glade),
+    4px 4px 0px var(--ink);
 }
 
 .start-button:active {
@@ -489,7 +541,7 @@ body {
 
 .features-title {
   font-size: 1rem;
-  color: #ff6b35;
+  color: var(--fae-glow);
   margin-bottom: 1rem;
   text-align: center;
   font-weight: bold;
@@ -503,7 +555,7 @@ body {
 }
 
 .features-list li {
-  color: #ccc;
+  color: var(--mist);
   margin-bottom: 0.8rem;
   padding-left: 2rem;
   position: relative;
@@ -514,7 +566,7 @@ body {
 }
 
 .features-list li::before {
-  content: '💣';
+  content: '*';
   position: absolute;
   left: 0;
   top: 0;
@@ -527,7 +579,7 @@ body {
   flex-direction: column;
   min-height: 100vh;
   padding: 20px;
-  background: #1a1a1a;
+  background: transparent;
 }
 
 .lobby-header {
@@ -538,23 +590,23 @@ body {
 .lobby-title {
   font-size: 3rem;
   font-weight: bold;
-  color: #ff6b35;
+  color: var(--fae-glow);
   text-shadow:
-    3px 3px 0px #000,
-    6px 6px 0px #ff4500;
+    3px 3px 0px var(--ink),
+    6px 6px 0px rgba(155, 244, 193, 0.2);
   margin-bottom: 0.5rem;
   letter-spacing: 3px;
-  font-family: 'Courier New', monospace;
+  font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
   text-transform: uppercase;
 }
 
 .lobby-subtitle {
   font-size: 1.1rem;
-  color: #ffd700;
+  color: var(--fae-bloom);
   font-weight: bold;
   text-transform: uppercase;
   letter-spacing: 2px;
-  text-shadow: 2px 2px 0px #000;
+  text-shadow: 2px 2px 0px var(--ink);
 }
 
 .lobby-content {
@@ -578,12 +630,12 @@ body {
 }
 
 .players-panel {
-  background: #000;
-  border: 4px solid #ff6b35;
+  background: rgba(15, 36, 24, 0.85);
+  border: 4px solid var(--fae-glow);
   padding: 2rem;
   box-shadow:
-    0 0 20px rgba(255, 107, 53, 0.3),
-    inset 0 0 20px rgba(255, 107, 53, 0.1);
+    0 0 20px rgba(155, 244, 193, 0.25),
+    inset 0 0 20px rgba(245, 220, 255, 0.08);
   margin: 0 auto;
   max-width: 600px;
   width: 100%;
@@ -591,7 +643,7 @@ body {
 
 .panel-title {
   font-size: 1.5rem;
-  color: #ffd700;
+  color: var(--fae-bloom);
   margin-bottom: 1.5rem;
   font-weight: bold;
   text-transform: uppercase;
@@ -608,11 +660,11 @@ body {
 }
 
 .player-slot {
-  background: #222;
-  border: 3px solid #666;
+  background: rgba(7, 20, 14, 0.85);
+  border: 3px solid rgba(155, 244, 193, 0.35);
   padding: 1.5rem;
   text-align: center;
-  font-family: 'Courier New', monospace;
+  font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
   transition: all 0.3s ease;
   min-height: 80px;
   display: flex;
@@ -622,19 +674,19 @@ body {
 }
 
 .player-slot.occupied {
-  border-color: #ffd700;
-  background: #1a3300;
-  box-shadow: 0 0 10px rgba(255, 215, 0, 0.3);
+  border-color: var(--fae-glow);
+  background: rgba(31, 63, 43, 0.9);
+  box-shadow: 0 0 12px rgba(155, 244, 193, 0.3);
 }
 
 .player-slot.empty {
-  border-color: #444;
-  color: #666;
+  border-color: rgba(157, 232, 155, 0.2);
+  color: rgba(205, 233, 213, 0.6);
 }
 
 .player-name {
   font-size: 1.1rem;
-  color: #ffd700;
+  color: var(--fae-bloom);
   font-weight: bold;
   text-transform: uppercase;
   letter-spacing: 1px;
@@ -647,8 +699,8 @@ body {
 }
 
 .lobby-status {
-  background: #000;
-  border: 4px solid #ffd700;
+  background: rgba(15, 36, 24, 0.85);
+  border: 4px solid var(--fae-bloom);
   padding: 2rem;
   text-align: center;
   box-shadow:
@@ -661,7 +713,7 @@ body {
 
 .player-count {
   font-size: 1.8rem;
-  color: #ff6b35;
+  color: var(--fae-glow);
   font-weight: bold;
   margin-bottom: 1rem;
   text-transform: uppercase;
@@ -670,16 +722,16 @@ body {
 
 .countdown-timer {
   font-size: 4rem;
-  color: #ffd700;
+  color: var(--fae-bloom);
   font-weight: bold;
   margin: 1rem 0;
   text-shadow: 3px 3px 0px #000;
-  font-family: 'Courier New', monospace;
+  font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
 }
 
 .countdown-text {
   font-size: 1.2rem;
-  color: #ff6b35;
+  color: var(--fae-glow);
   font-weight: bold;
   text-transform: uppercase;
   letter-spacing: 1px;
@@ -687,7 +739,7 @@ body {
 
 .waiting-text {
   font-size: 1.1rem;
-  color: #ccc;
+  color: var(--mist);
   font-style: italic;
 }
 
@@ -695,17 +747,17 @@ body {
 .chat-panel {
   display: flex;
   flex-direction: column;
-  background: #000;
-  border: 4px solid #666;
+  background: rgba(15, 36, 24, 0.88);
+  border: 4px solid rgba(155, 244, 193, 0.25);
   box-shadow:
-    0 0 15px rgba(255, 255, 255, 0.1),
-    inset 0 0 15px rgba(255, 255, 255, 0.05);
+    0 0 15px rgba(155, 244, 193, 0.15),
+    inset 0 0 15px rgba(245, 220, 255, 0.08);
 }
 
 .chat-header {
-  background: #333;
+  background: rgba(31, 63, 43, 0.9);
   padding: 1rem;
-  border-bottom: 2px solid #666;
+  border-bottom: 2px solid rgba(155, 244, 193, 0.3);
 }
 
 .chat-messages {
@@ -714,57 +766,57 @@ body {
   overflow-y: auto;
   max-height: 300px;
   min-height: 200px;
-  background: #111;
+  background: rgba(7, 20, 14, 0.9);
 }
 
 .chat-message {
   margin-bottom: 0.8rem;
-  font-family: 'Courier New', monospace;
+  font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
   font-size: 0.9rem;
   line-height: 1.4;
 }
 
 .chat-message .sender {
-  color: #ff6b35;
+  color: var(--fae-glow);
   font-weight: bold;
   text-transform: uppercase;
 }
 
 .chat-message .text {
-  color: #ccc;
+  color: var(--mist);
   margin-left: 0.5rem;
 }
 
 .chat-input-area {
   padding: 1rem;
-  border-top: 2px solid #666;
-  background: #222;
+  border-top: 2px solid rgba(155, 244, 193, 0.25);
+  background: rgba(31, 63, 43, 0.9);
 }
 
 .chat-input {
   width: 100%;
   padding: 0.8rem;
-  background: #111;
-  border: 2px solid #666;
-  color: #fff;
-  font-family: 'Courier New', monospace;
+  background: rgba(7, 20, 14, 0.95);
+  border: 2px solid rgba(155, 244, 193, 0.25);
+  color: var(--mist);
+  font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
   outline: none;
   transition: border-color 0.3s ease;
 }
 
 .chat-input:focus {
-  border-color: #ffd700;
+  border-color: var(--fae-glow);
 }
 
 .chat-input::placeholder {
-  color: #666;
+  color: rgba(205, 233, 213, 0.5);
 }
 
 /* Debug Button */
 .debug-button {
-  background: #333;
-  color: #ffd700;
-  border: 3px solid #666;
+  background: rgba(31, 63, 43, 0.9);
+  color: var(--fae-bloom);
+  border: 3px solid rgba(155, 244, 193, 0.25);
   padding: 1rem 2rem;
   font-size: 1.1rem;
   font-weight: bold;
@@ -772,7 +824,7 @@ body {
   transition: all 0.2s ease;
   text-transform: uppercase;
   letter-spacing: 1px;
-  font-family: 'Courier New', monospace;
+  font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
   margin-top: 1rem;
 }
 
@@ -804,7 +856,7 @@ body {
   left: 0;
   width: 100%;
   height: 100%;
-  background: rgba(0, 0, 0, 0.8);
+  background: rgba(7, 20, 14, 0.85);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -812,24 +864,25 @@ body {
 }
 
 .game-over-content {
-  background: white;
+  background: rgba(15, 36, 24, 0.95);
   padding: 40px;
   border-radius: 10px;
   text-align: center;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 4px 20px rgba(11, 15, 13, 0.4);
   max-width: 400px;
   width: 90%;
+  border: 2px solid rgba(155, 244, 193, 0.4);
 }
 
 .game-over-title {
-  color: #d32f2f;
+  color: var(--fae-ember);
   font-size: 32px;
   margin: 0 0 15px 0;
   font-weight: bold;
 }
 
 .game-over-message {
-  color: #666;
+  color: var(--mist);
   font-size: 18px;
   margin: 0 0 30px 0;
 }
@@ -853,21 +906,21 @@ body {
 }
 
 .restart-button {
-  background: #4caf50;
-  color: white;
+  background: linear-gradient(135deg, var(--fae-glow), var(--fae-gold));
+  color: var(--ink);
 }
 
 .restart-button:hover {
-  background: #45a049;
+  background: linear-gradient(135deg, #c7ffd9, #ffe5b3);
 }
 
 .home-button {
-  background: #2196f3;
-  color: white;
+  background: linear-gradient(135deg, var(--fae-bloom), #ffffff);
+  color: var(--ink);
 }
 
 .home-button:hover {
-  background: #1976d2;
+  background: linear-gradient(135deg, #ffe9ff, #ffffff);
 }
 
 /* Power-up Styles */
