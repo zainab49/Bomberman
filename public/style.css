@@ -604,6 +604,69 @@ body::after {
   margin-bottom: 2rem;
 }
 
+.lobby-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 800px;
+  margin: 0 auto 1.5rem auto;
+  gap: 1rem;
+}
+
+.lobby-back-button {
+  background: rgba(15, 36, 24, 0.9);
+  color: var(--fae-glow);
+  border: 3px solid rgba(155, 244, 193, 0.35);
+  padding: 0.6rem 1.2rem;
+  font-size: 1.2rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
+  box-shadow: 2px 2px 0px var(--ink);
+}
+
+.lobby-back-button:hover {
+  background: rgba(31, 63, 43, 0.95);
+  border-color: var(--fae-gold);
+}
+
+.mode-toggle {
+  display: inline-flex;
+  gap: 0.5rem;
+  background: rgba(7, 20, 14, 0.7);
+  border: 2px solid rgba(155, 244, 193, 0.3);
+  padding: 0.35rem;
+  box-shadow: inset 0 0 8px rgba(155, 244, 193, 0.15);
+}
+
+.mode-button {
+  background: transparent;
+  color: var(--mist);
+  border: 2px solid transparent;
+  padding: 0.5rem 1.2rem;
+  font-size: 0.95rem;
+  font-weight: bold;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
+  transition: all 0.2s ease;
+}
+
+.mode-button.is-active {
+  background: linear-gradient(135deg, var(--fae-glow), var(--fae-gold));
+  color: var(--ink);
+  border-color: var(--ink);
+  box-shadow: 2px 2px 0px var(--ink);
+}
+
+.mode-button:hover {
+  color: var(--fae-bloom);
+}
+
 .lobby-title {
   font-size: 3rem;
   font-weight: bold;

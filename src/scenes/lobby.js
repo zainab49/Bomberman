@@ -1,24 +1,29 @@
 import { getRoot, clear, create } from '../framework/dom.js';
 import { setScene } from '../framework/state.js';
 import GameScene from './game.js';
-import { playerNickname } from './nickname.js';
+import NicknameScene, { playerNickname } from './nickname.js';
 
 const LobbyScene = {
   players: [],
   countdown: 0,
   isCountingDown: false,
   chatMessages: [],
+  socket: null,
+  playerId: null,
+  mode: 'coop',
+  timerPhase: null,
 
   init() {
     const root = getRoot();
     clear(root);
     
-    // Initialize with current player
-    this.players = [{ nickname: playerNickname, id: 1, ready: true }];
+    // Initialize with no players until server assigns an id
+    this.players = [];
     
     this.createUI();
     this.bindEvents();
-    this.startPlayerSimulation(); // Simulate other players joining
+    this.mode = null;
+    this.setMode('coop');
   },
 
   createUI() {
@@ -34,6 +39,46 @@ const LobbyScene = {
     const header = create("div", {
       classes: "lobby-header",
       parent: container
+    });
+
+    const topRow = create("div", {
+      classes: "lobby-top-row",
+      parent: header
+    });
+
+    this.backButton = create("button", {
+      text: "<-",
+      classes: "lobby-back-button",
+      parent: topRow,
+      events: {
+        click: () => {
+          this.disconnectSocket();
+          setScene(NicknameScene);
+        }
+      }
+    });
+
+    this.modeToggle = create("div", {
+      classes: "mode-toggle",
+      parent: topRow
+    });
+
+    this.soloButton = create("button", {
+      text: "Solo",
+      classes: ["mode-button", "is-active"],
+      parent: this.modeToggle,
+      events: {
+        click: () => this.setMode('solo')
+      }
+    });
+
+    this.coopButton = create("button", {
+      text: "Co-Op",
+      classes: "mode-button",
+      parent: this.modeToggle,
+      events: {
+        click: () => this.setMode('coop')
+      }
     });
 
     create("h1", {
@@ -152,8 +197,7 @@ const LobbyScene = {
       parent: inputArea
     });
 
-    // Add welcome message
-    this.addChatMessage("System", `${playerNickname} joined the lobby!`);
+    this.addChatMessage("System", "Connecting to server...");
   },
 
   bindEvents() {
@@ -164,6 +208,139 @@ const LobbyScene = {
         this.chatInput.value = '';
       }
     });
+  },
+
+  setMode(mode) {
+    if (this.mode === mode) {
+      return;
+    }
+
+    this.mode = mode;
+    this.isCountingDown = false;
+    this.countdown = 0;
+    this.timerPhase = null;
+
+    this.soloButton.classList.toggle('is-active', mode === 'solo');
+    this.coopButton.classList.toggle('is-active', mode === 'coop');
+
+    if (mode === 'solo') {
+      this.disconnectSocket();
+      this.players = [{ nickname: playerNickname, id: 1, ready: true }];
+      this.addChatMessage("System", "Solo mode active.");
+      this.updatePlayersDisplay();
+      this.updateStatusDisplay();
+      return;
+    }
+
+    this.players = [];
+    this.addChatMessage("System", "Connecting to server...");
+    this.connectSocket();
+  },
+
+  connectSocket() {
+    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+      return;
+    }
+
+    const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
+    const wsUrl = `${protocol}://${window.location.host}`;
+    this.socket = new WebSocket(wsUrl);
+
+    this.socket.addEventListener('open', () => {
+      this.addChatMessage("System", "Connected to server.");
+      this.sendSocket({ type: 'join', nickname: playerNickname });
+    });
+
+    this.socket.addEventListener('message', (event) => {
+      let message;
+      try {
+        message = JSON.parse(event.data);
+      } catch {
+        return;
+      }
+
+      if (message.type === 'welcome') {
+        this.playerId = message.id;
+        this.upsertPlayer({ id: message.id, nickname: playerNickname, ready: true });
+        this.updatePlayersDisplay();
+        this.updateStatusDisplay();
+        return;
+      }
+
+      if (message.type === 'player_joined' || message.type === 'player-joined') {
+        this.upsertPlayer({
+          id: message.id,
+          nickname: message.nickname || `Player ${message.id}`,
+          ready: true
+        });
+        this.addChatMessage("System", `${message.nickname || `Player ${message.id}`} joined the lobby!`);
+        this.updatePlayersDisplay();
+        this.updateStatusDisplay();
+        return;
+      }
+
+      if (message.type === 'player_left' || message.type === 'player-left') {
+        this.removePlayer(message.id);
+        this.addChatMessage("System", `${message.nickname || `Player ${message.id}`} left the lobby.`);
+        this.updatePlayersDisplay();
+        this.updateStatusDisplay();
+        return;
+      }
+
+      if (message.type === 'playerCount') {
+        this.updateStatusDisplay();
+        return;
+      }
+
+      if (message.type === 'lobby_timer') {
+        this.timerPhase = message.phase;
+        this.isCountingDown = message.phase === 'countdown';
+        this.countdown = typeof message.seconds === 'number' ? message.seconds : this.countdown;
+        this.updateStatusDisplay();
+        return;
+      }
+
+      if (message.type === 'countdown_complete') {
+        this.timerPhase = null;
+        this.isCountingDown = false;
+        this.updateStatusDisplay();
+        return;
+      }
+
+      if (message.type === 'broadcast-test') {
+        this.addChatMessage("Server", message.message);
+        return;
+      }
+
+      if (message.type === 'chat') {
+        const sender = message.nickname || `Player ${message.id}`;
+        this.addChatMessage(sender, message.text);
+      }
+    });
+
+    this.socket.addEventListener('close', () => {
+      this.addChatMessage("System", "Disconnected from server.");
+    });
+
+    this.socket.addEventListener('error', () => {
+      this.addChatMessage("System", "WebSocket error.");
+    });
+  },
+
+  disconnectSocket() {
+    if (this.socket) {
+      this.socket.close();
+      this.socket = null;
+    }
+    this.timerPhase = null;
+    this.isCountingDown = false;
+    this.countdown = 0;
+  },
+
+  sendSocket(payload) {
+    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+      this.socket.send(JSON.stringify(payload));
+    }
   },
 
   updatePlayersDisplay() {
@@ -206,12 +383,18 @@ const LobbyScene = {
     const readyCount = this.players.filter(p => p.ready).length;
 
     create("div", {
-      text: `${playerCount}/4 Players`,
+      text: this.mode === 'solo' ? "Solo Mode" : `${playerCount}/4 Players`,
       classes: "player-count",
       parent: this.statusPanel
     });
 
-    if (this.isCountingDown) {
+    if (this.mode === 'solo') {
+      create("div", {
+        text: "Play solo or switch to Co-Op.",
+        classes: "countdown-text",
+        parent: this.statusPanel
+      });
+    } else if (this.timerPhase === 'countdown') {
       create("div", {
         text: Math.ceil(this.countdown).toString(),
         classes: "countdown-timer",
@@ -219,6 +402,12 @@ const LobbyScene = {
       });
       create("div", {
         text: "Game starting...",
+        classes: "countdown-text",
+        parent: this.statusPanel
+      });
+    } else if (this.timerPhase === 'waiting') {
+      create("div", {
+        text: `Waiting window: ${Math.ceil(this.countdown)}s`,
         classes: "countdown-text",
         parent: this.statusPanel
       });
@@ -279,37 +468,29 @@ const LobbyScene = {
   },
 
   sendChatMessage(message) {
-    this.addChatMessage(playerNickname, message);
-    // TODO: Send to server when WebSocket is implemented
+    if (this.mode === 'solo') {
+      this.addChatMessage(playerNickname, message);
+      return;
+    }
+
+    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+      this.sendSocket({ type: 'chat', text: message });
+    } else {
+      this.addChatMessage(playerNickname, message);
+    }
   },
 
-  startPlayerSimulation() {
-    // Simulate players joining over time for demo
-    const botNames = ["BombBot", "ExplosiveAI", "DetonatorPro"];
-    let botIndex = 0;
+  upsertPlayer(player) {
+    const index = this.players.findIndex(p => p.id === player.id);
+    if (index === -1) {
+      this.players.push(player);
+    } else {
+      this.players[index] = { ...this.players[index], ...player };
+    }
+  },
 
-    const addBot = () => {
-      if (this.players.length < 4 && botIndex < botNames.length) {
-        this.players.push({
-          nickname: botNames[botIndex],
-          id: this.players.length + 1,
-          ready: true
-        });
-        botIndex++;
-        
-        this.addChatMessage("System", `${botNames[botIndex - 1]} joined the lobby!`);
-        this.updatePlayersDisplay();
-        this.updateStatusDisplay();
-
-        if (this.players.length >= 2 && !this.isCountingDown) {
-          this.startCountdown();
-        }
-      }
-    };
-
-    // Add bots at intervals
-    setTimeout(() => addBot(), 3000);
-    setTimeout(() => addBot(), 6000);
+  removePlayer(playerId) {
+    this.players = this.players.filter(player => player.id !== playerId);
   },
 
   startCountdown() {
@@ -319,15 +500,8 @@ const LobbyScene = {
   },
 
   update(dt) {
-    if (this.isCountingDown) {
-      this.countdown -= dt;
-      
-      if (this.countdown <= 0) {
-        setScene(GameScene);
-        return;
-      }
-      
-      this.updateStatusDisplay();
+    if (this.mode === 'solo') {
+      return;
     }
   },
 

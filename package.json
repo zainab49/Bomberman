@@ -11,5 +11,7 @@
   "keywords": ["bomberman", "game", "dom"],
   "author": "",
   "license": "MIT",
-  "dependencies": {}
+  "dependencies": {
+    "ws": "^8.18.3"
+  }
 }
