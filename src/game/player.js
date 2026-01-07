@@ -3,9 +3,14 @@ import { isWalkable } from './map.js';
 
 export class Player {
   constructor(row = 1, col = 1) {
+    // Grid position (fractional for smooth movement)
     this.row = row;
     this.col = col;
-    this.moveDelay = 0.2;    // increased delay to see if it helps
+    this.rowPrecise = row;
+    this.colPrecise = col;
+    this.speedTilesPerSec = 3; // constant speed in tiles per second (slower)
+    this.targetRow = null;
+    this.targetCol = null;
     this.timeSinceLastMove = 0;
     this.lastBombPos = null;
     this.lives = 3;          // Player starts with 3 lives
@@ -39,51 +44,77 @@ export class Player {
     let newCol = this.col;
     let attemptedMove = false;
 
-    // Simple input checking - one direction only
-    if (isKeyDown('w')) {
-      newRow--;
-      attemptedMove = true;
-      this.lastMoveDir = 'up';
-    } else if (isKeyDown('s')) {
-      newRow++;
-      attemptedMove = true;
-      this.lastMoveDir = 'down';
-    } else if (isKeyDown('a')) {
-      newCol--;
-      attemptedMove = true;
-      this.lastMoveDir = 'left';
-    } else if (isKeyDown('d')) {
-      newCol++;
-      attemptedMove = true;
-      this.lastMoveDir = 'right';
-    } else {
-      // No input detected, don't move
-      this.isMoving = false;
-      return;
-    }
-    this.isMoving = attemptedMove;
-
-    // Only allow movement if enough time has passed
-    if (this.timeSinceLastMove < this.moveDelay) {
-      return;
-    }
-
-    // Try to move
-    if (isWalkable(map, newRow, newCol) && !gameScene.isBombAt(newRow, newCol)) {
-      this.row = newRow;
-      this.col = newCol;
-      this.timeSinceLastMove = 0; // Reset timer only on successful move
-      
-      // Clear lastBombPos if we've moved away
-      if (this.lastBombPos && 
-          (this.lastBombPos.row !== newRow || this.lastBombPos.col !== newCol)) {
-        this.lastBombPos = null;
+    // Movement input and target selection (one direction only)
+    if (!this.targetRow && !this.targetCol) {
+      if (isKeyDown('w')) {
+        newRow--;
+        attemptedMove = true;
+        this.lastMoveDir = 'up';
+      } else if (isKeyDown('s')) {
+        newRow++;
+        attemptedMove = true;
+        this.lastMoveDir = 'down';
+      } else if (isKeyDown('a')) {
+        newCol--;
+        attemptedMove = true;
+        this.lastMoveDir = 'left';
+      } else if (isKeyDown('d')) {
+        newCol++;
+        attemptedMove = true;
+        this.lastMoveDir = 'right';
       }
+
+      if (attemptedMove) {
+        if (isWalkable(map, newRow, newCol) && !gameScene.isBombAt(newRow, newCol)) {
+          this.targetRow = newRow;
+          this.targetCol = newCol;
+        }
+      }
+    }
+
+    // Smoothly move toward target if set
+    if (this.targetRow !== null && this.targetCol !== null) {
+      this.isMoving = true;
+      const speed = this.speedTilesPerSec * dt; // tiles per frame
+      if (this.targetRow !== this.rowPrecise) {
+        const dir = this.targetRow > this.rowPrecise ? 1 : -1;
+        const remaining = Math.abs(this.targetRow - this.rowPrecise);
+        const step = Math.min(speed, remaining);
+        this.rowPrecise += dir * step;
+      } else if (this.targetCol !== this.colPrecise) {
+        const dir = this.targetCol > this.colPrecise ? 1 : -1;
+        const remaining = Math.abs(this.targetCol - this.colPrecise);
+        const step = Math.min(speed, remaining);
+        this.colPrecise += dir * step;
+      }
+
+      // Arrived at target
+      if (Math.abs(this.rowPrecise - this.targetRow) < 0.0001 && Math.abs(this.colPrecise - this.targetCol) < 0.0001) {
+        this.rowPrecise = this.targetRow;
+        this.colPrecise = this.targetCol;
+        this.row = this.targetRow;
+        this.col = this.targetCol;
+        this.targetRow = null;
+        this.targetCol = null;
+
+        // Clear lastBombPos if we've moved away
+        if (this.lastBombPos && (this.lastBombPos.row !== this.row || this.lastBombPos.col !== this.col)) {
+          this.lastBombPos = null;
+        }
+
+        // Next tick will handle continuing movement if input remains
+      }
+    } else {
+      this.isMoving = false;
     }
   }
 
   getPosition() {
     return { row: this.row, col: this.col };
+  }
+
+  getPrecisePosition() {
+    return { row: this.rowPrecise, col: this.colPrecise };
   }
 
   getDirection() {
@@ -104,6 +135,14 @@ export class Player {
       // Player dies but has lives left - start respawn process
       this.isAlive = false;
       this.respawnTimer = 2.0; // 2 second respawn delay
+      // Immediately reposition to spawn and show dead visual
+      this.rowPrecise = this.spawnRow;
+      this.colPrecise = this.spawnCol;
+      this.row = this.spawnRow;
+      this.col = this.spawnCol;
+      this.lastMoveDir = 'down';
+      this.targetRow = null;
+      this.targetCol = null;
     } else {
       // Game over for this player
       console.log("Game Over!");
@@ -117,7 +156,10 @@ export class Player {
     this.isAlive = true;
     this.row = this.spawnRow;
     this.col = this.spawnCol;
+    this.rowPrecise = this.spawnRow;
+    this.colPrecise = this.spawnCol;
     this.lastBombPos = null;
+    this.lastMoveDir = 'down';
     console.log(`Player respawned! Lives: ${this.lives}`);
   }
 
@@ -137,8 +179,11 @@ export class Player {
         break;
       case 'speed':
         this.speedBoosts++;
-        this.moveDelay = Math.max(0.1, 0.2 - (this.speedBoosts * 0.03)); // Faster movement
-        console.log(`Speed power-up! Speed level: ${this.speedBoosts}`);
+        // Increase smooth movement speed modestly, cap to avoid being too fast
+        const base = 3;
+        const increment = 0.5;
+        this.speedTilesPerSec = Math.min(5, base + this.speedBoosts * increment);
+        console.log(`Speed power-up! Speed tiles/sec: ${this.speedTilesPerSec}`);
         break;
     }
   }

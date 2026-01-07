@@ -31,10 +31,13 @@ const GameScene = {
     this.player = new Player(1, 1);
     this.bombs = [];
     this.powerups = [];  // Track power-ups on the map
+    this.explosions = []; // Track active explosions
     this.tileElements = [];
     this.playerRow = 1;
     this.playerCol = 1;
     this.gameOver = false;
+    this.animationTime = 0;
+    this.frameDuration = 0.15; // 0.15 seconds per frame
     
     const root = getRoot();
     clear(root);
@@ -52,6 +55,7 @@ const GameScene = {
       classes: "map",
       parent: root
     });
+    this.mapContainer = mapContainer;
     
     // Loop over rows and columns to create tiles
     for (let row = 0; row < ROWS; row++) {
@@ -77,12 +81,17 @@ const GameScene = {
       }
     }
     
-    // Add player class to initial position
-    this.tileElements[this.playerRow][this.playerCol].classList.add(
-      'player',
-      `player-character-${playerCharacter}`,
-      'player-dir-down'
-    );
+    // Create overlay player sprite for smooth movement
+    this.playerSprite = create("div", {
+      classes: [
+        'player-sprite',
+        `player-character-${playerCharacter}`,
+        'player-dir-down',
+        'frame-1'
+      ],
+      styles: { left: "0px", top: "0px" },
+      parent: mapContainer
+    });
     
     // Create game over modal (hidden initially)
     this.gameOverModal = create("div", {
@@ -176,8 +185,8 @@ const GameScene = {
           this.map[row][col] = TILE_EMPTY;
           this.updateTileVisual(row, col);
           
-          // 80% chance to spawn a power-up where block was destroyed (increased for testing)
-          if (Math.random() < 0.8) {
+          // 40% chance to spawn a power-up where block was destroyed
+          if (Math.random() < 0.5) {
             const powerup = createRandomPowerup(row, col);
             this.powerups.push(powerup);
             console.log(`Created powerup ${powerup.getType()} at ${row},${col}`);
@@ -205,15 +214,19 @@ const GameScene = {
       }
     }
 
-    // Visual explosion effect (temporary)
+    // Show fire animation effect
     if (this.tileElements[row] && this.tileElements[row][col]) {
       const tile = this.tileElements[row][col];
-      tile.classList.add('explosion');
-      
-      // Remove explosion visual after short delay
-      setTimeout(() => {
-        tile.classList.remove('explosion');
-      }, 300);
+      // Remove bomb classes to prevent interference with fire display
+      tile.classList.remove('bomb', 'bomb-black', 'bomb-red', 'exploding', 'frame-1', 'frame-2');
+      // Track this explosion for animation
+      this.explosions.push({
+        row: row,
+        col: col,
+        timer: 0.6, // Show fire for 0.6 seconds
+        tile: tile
+      });
+      tile.classList.add('fire', 'fire-1');
     }
   },
 
@@ -267,7 +280,8 @@ const GameScene = {
     this.tileElements[this.playerRow][this.playerCol].classList.add(
       'player',
       `player-character-${playerCharacter}`,
-      'player-dir-down'
+      'player-dir-down',
+      'frame-1'
     );
     
     // Hide game over modal
@@ -282,9 +296,33 @@ const GameScene = {
     
     this.player.update(dt, this.map, this);
     
+    // Update animation time based on actual movement state
+    if (this.player.getIsMoving()) {
+      this.animationTime += dt;
+    } else {
+      this.animationTime = 0; // Reset when not moving
+    }
+    
     // Update all bombs
     for (let bomb of this.bombs) {
       bomb.update(dt);
+    }
+
+    // Update explosions
+    for (let i = this.explosions.length - 1; i >= 0; i--) {
+      const explosion = this.explosions[i];
+      explosion.timer -= dt;
+      if (explosion.timer <= 0) {
+        // Remove fire animation
+        explosion.tile.classList.remove('fire', 'fire-1', 'fire-2');
+        this.explosions.splice(i, 1);
+      } else {
+        // Animate fire frames (alternate between fire-1 and fire-2 images)
+        const frameProgress = (0.6 - explosion.timer) / 0.6;
+        const fireImage = frameProgress < 0.5 ? 'fire-1' : 'fire-2';
+        explosion.tile.classList.remove('fire-1', 'fire-2');
+        explosion.tile.classList.add('fire', fireImage);
+      }
     }
     
     // Check for expired bombs and create explosions
@@ -334,25 +372,39 @@ const GameScene = {
     const { row, col } = this.player.getPosition();
     const playerDir = this.player.getDirection();
     const playerMoving = this.player.getIsMoving();
+    const totalFrames = 4;
+    const frameIndex = playerMoving ? Math.floor((this.animationTime / this.frameDuration) % totalFrames) + 1 : 1;
+    const frameClass = `frame-${frameIndex}`;
     const playerClasses = [
       'player-dir-up',
       'player-dir-down',
       'player-dir-left',
       'player-dir-right',
-      'moving',
+      frameClass,
       ...PLAYER_CHARACTER_CLASSES
     ];
     
-    // Remove player class from previous position
-    if (this.tileElements[this.playerRow] && this.tileElements[this.playerRow][this.playerCol]) {
-      this.tileElements[this.playerRow][this.playerCol].classList.remove('player', ...playerClasses);
+    // Update overlay player sprite classes and position
+    if (this.playerSprite) {
+      // Remove previous direction/frame classes
+      this.playerSprite.classList.remove('player-dir-up','player-dir-down','player-dir-left','player-dir-right','frame-1','frame-2','frame-3','frame-4');
+      // Add current direction and frame class
+      this.playerSprite.classList.add(`player-dir-${playerDir}`, frameClass);
+      // Update pixel position
+      const precise = this.player.getPrecisePosition();
+      const left = precise.col * 45;
+      const top = precise.row * 45;
+      this.playerSprite.style.transform = `translate(${left}px, ${top}px)`;
     }
     
     // Clear old bomb and powerup classes from all tiles
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         if (this.tileElements[r] && this.tileElements[r][c]) {
-          this.tileElements[r][c].classList.remove('bomb', 'powerup-bomb', 'powerup-flame', 'powerup-speed');
+          // Don't remove frame classes if tile has fire animation
+          if (!this.tileElements[r][c].classList.contains('fire')) {
+            this.tileElements[r][c].classList.remove('bomb', 'bomb-black', 'bomb-red', 'exploding', 'powerup-bomb', 'powerup-flame', 'powerup-speed', 'frame-1', 'frame-2', 'frame-3', 'frame-4');
+          }
         }
       }
     }
@@ -361,7 +413,19 @@ const GameScene = {
     for (let bomb of this.bombs) {
       const { row: bombRow, col: bombCol } = bomb.getPosition();
       if (this.tileElements[bombRow] && this.tileElements[bombRow][bombCol]) {
-        this.tileElements[bombRow][bombCol].classList.add('bomb');
+        const elapsed = 3 - bomb.timer; // Assuming default timer is 3
+        if (elapsed < 2.5) {
+          // Countdown phase: alternate between bomb-black and bomb-red every 0.5 seconds
+          const cycleTime = elapsed % 1.0; // 0-1 second cycle
+          const bombColor = cycleTime < 0.5 ? 'bomb-black' : 'bomb-red';
+          this.tileElements[bombRow][bombCol].classList.add('bomb', bombColor);
+        } else {
+          // Explosion phase: show explosion frames in last 0.5 seconds
+          const explodeProgress = (elapsed - 2.5) / 0.5;
+          const frameIndex = explodeProgress < 0.5 ? 1 : 2;
+          const frameClass = `frame-${frameIndex}`;
+          this.tileElements[bombRow][bombCol].classList.add('bomb', 'exploding', frameClass);
+        }
       }
     }
     
@@ -373,20 +437,7 @@ const GameScene = {
       }
     }
     
-    // Add player class to new position (only if alive)
-    if (this.player.isAlive && this.tileElements[row] && this.tileElements[row][col]) {
-      const playerTile = this.tileElements[row][col];
-      playerTile.classList.add(
-        'player',
-        `player-character-${playerCharacter}`,
-        `player-dir-${playerDir}`
-      );
-      if (playerMoving) {
-        playerTile.classList.add('moving');
-      } else {
-        playerTile.classList.remove('moving');
-      }
-    }
+    // Player overlay handled above
     
     // Update tracked position
     this.playerRow = row;
