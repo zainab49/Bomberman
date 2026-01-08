@@ -1,6 +1,6 @@
 import { getRoot, clear, create } from '../framework/dom.js';
 import { setScene } from '../framework/state.js';
-import LobbyScene from './lobby.js';
+import LobbyScene from './lobby-multiplayer.js';
 
 // Global variables to store nickname and character choice
 let playerNickname = "";
@@ -135,7 +135,7 @@ const NicknameScene = {
     });
 
     this.startButton = create("button", {
-      text: "Start Game",
+      text: "Join Lobby",
       classes: "start-button",
       parent: formContainer
     });

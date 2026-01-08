@@ -1,0 +1,242 @@
+import { getRoot, clear, create } from '../framework/dom.js';
+import { ROWS, COLS, TILE_WALL, TILE_BLOCK, TILE_EMPTY } from '../game/map.js';
+import { isKeyDown } from '../framework/input.js';
+import { setScene } from '../framework/state.js';
+import { networkClient } from '../framework/network.js';
+import NicknameScene from './nickname.js';
+
+const TILE_SIZE = 45;
+
+const GameSceneMultiplayer = {
+  init() {
+    this.tileElements = [];
+    this.playerSprites = new Map(); // id -> element
+    this.lastState = null;
+    this.localPlayerId = networkClient.playerId;
+    this.animationTime = new Map(); // id -> animationTime (per-player)
+    this.frameDuration = 0.15; // 6.67 FPS animation (same as single-player)
+    this.lastInputs = { dir: null, space: false };
+    this.lastMoveSentAt = 0;
+    this.prevPlayerPositions = new Map(); // id -> {rowPrecise, colPrecise}
+    this.serverPositions = new Map(); // id -> {rowPrecise, colPrecise, lastMoveDir}
+    this.displayPositions = new Map(); // id -> {rowPrecise, colPrecise}
+    this.speedTilesPerSec = 3; // Same as original player.js
+    this.pendingMove = null; // Track pending client-side move for local player
+
+    const root = getRoot();
+    clear(root);
+
+    // Header/HUD
+    this.hud = create('div', { classes: 'lives-display', text: 'Lives: --', parent: root });
+
+    // Map container
+    this.mapContainer = create('div', { classes: 'map', parent: root });
+
+    // Game Over modal
+    this.gameOverModal = create('div', { classes: 'game-over-modal', styles: { display: 'none' }, parent: root });
+    const content = create('div', { classes: 'game-over-content', parent: this.gameOverModal });
+    create('h2', { text: 'GAME OVER', classes: 'game-over-title', parent: content });
+    this.gameOverMsg = create('p', { text: 'Winner: --', classes: 'game-over-message', parent: content });
+    const btns = create('div', { classes: 'button-container', parent: content });
+    create('button', { text: 'Back to Home', classes: ['game-over-button','home-button'], parent: btns, events: { click: () => setScene(NicknameScene) } });
+
+    // Network handlers
+    networkClient.on('gameState', (payload) => {
+      this.onGameState(payload);
+    });
+    networkClient.on('gameOver', (payload) => {
+      this.onGameOver(payload);
+    });
+  },
+
+  buildMapIfNeeded(map) {
+    if (this.tileElements.length) return;
+    for (let r = 0; r < ROWS; r++) {
+      this.tileElements[r] = [];
+      for (let c = 0; c < COLS; c++) {
+        const t = map[r][c];
+        let cls = 'empty';
+        if (t === TILE_WALL) cls = 'wall';
+        else if (t === TILE_BLOCK) cls = 'block';
+        const tile = create('div', { classes: ['tile', cls], parent: this.mapContainer });
+        this.tileElements[r][c] = tile;
+      }
+    }
+  },
+
+  onGameState(state) {
+    this.lastState = state;
+    this.buildMapIfNeeded(state.map);
+
+    // HUD lives for local player
+    const me = state.players.find(p => p.id === this.localPlayerId);
+    if (me && this.hud) this.hud.textContent = `Lives: ${me.lives}`;
+
+    // Clear transient classes per tile (bomb/powerups/explosion frames) but keep fire animation if present
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const el = this.tileElements[r][c];
+        if (!el) continue;
+        if (!el.classList.contains('fire')) {
+          el.classList.remove('bomb', 'bomb-black', 'bomb-red', 'exploding', 'powerup-bomb', 'powerup-flame', 'powerup-speed', 'frame-1', 'frame-2');
+        }
+      }
+    }
+
+    // Bombs
+    for (const b of state.bombs) {
+      const el = this.tileElements[b.row]?.[b.col];
+      if (!el) continue;
+      const elapsed = 3 - b.timer;
+      if (elapsed < 2.5) {
+        const cycle = elapsed % 1.0;
+        const color = cycle < 0.5 ? 'bomb-black' : 'bomb-red';
+        el.classList.add('bomb', color);
+      } else {
+        const explodeProgress = (elapsed - 2.5) / 0.5;
+        const frameIdx = explodeProgress < 0.5 ? 1 : 2;
+        el.classList.add('bomb', 'exploding', `frame-${frameIdx}`);
+      }
+    }
+
+    // Explosions (animate fire-1/fire-2 locally)
+    const fireToggle = (Date.now() >> 7) % 2 === 0 ? 'fire-1' : 'fire-2';
+    for (const e of state.explosions) {
+      const el = this.tileElements[e.row]?.[e.col];
+      if (!el) continue;
+      el.classList.remove('fire-1', 'fire-2');
+      el.classList.add('fire', fireToggle);
+    }
+
+    // Powerups
+    for (const p of state.powerups) {
+      const el = this.tileElements[p.row]?.[p.col];
+      if (!el) continue;
+      el.classList.add(`powerup-${p.type}`);
+    }
+
+    // Players sprites - store server positions for interpolation
+    for (const p of state.players) {
+      // Update server positions for smooth interpolation in update()
+      this.serverPositions.set(p.id, {
+        rowPrecise: p.rowPrecise,
+        colPrecise: p.colPrecise,
+        lastMoveDir: p.lastMoveDir
+      });
+
+      // Create sprite element if new player
+      if (!this.playerSprites.has(p.id)) {
+        const el = create('div', {
+          classes: ['player-sprite', `player-character-${p.character}`, 'player-dir-down', 'frame-1'],
+          styles: { left: '0px', top: '0px' },
+          parent: this.mapContainer,
+        });
+        this.playerSprites.set(p.id, el);
+        this.displayPositions.set(p.id, { rowPrecise: p.rowPrecise, colPrecise: p.colPrecise });
+      }
+    }
+
+    // Hide sprites for players missing from state (disconnected)
+    for (const [id, el] of this.playerSprites.entries()) {
+      if (!state.players.find(p => p.id === id)) {
+        el.remove();
+        this.playerSprites.delete(id);
+        this.serverPositions.delete(id);
+        this.displayPositions.delete(id);
+        this.animationTime.delete(id);
+      }
+    }
+  },
+
+  onGameOver(payload) {
+    this.gameOverMsg.textContent = `Winner: ${payload.winner}`;
+    this.gameOverModal.style.display = 'flex';
+  },
+
+  update(dt) {
+    // Send movement input to server (WASD controls)
+    const dir = isKeyDown('w') ? 'up'
+      : isKeyDown('s') ? 'down'
+      : isKeyDown('a') ? 'left'
+      : isKeyDown('d') ? 'right'
+      : null;
+
+    const now = performance.now();
+    const shouldSend = dir && (dir !== this.lastInputs.dir || (now - this.lastMoveSentAt) > 80);
+    if (shouldSend) {
+      networkClient.send('move', { direction: dir });
+      this.lastInputs.dir = dir;
+      this.lastMoveSentAt = now;
+    }
+    if (!dir) {
+      this.lastInputs.dir = null;
+    }
+
+    const spaceDown = isKeyDown(' ');
+    if (spaceDown && !this.lastInputs.space) {
+      networkClient.send('placeBomb', {});
+    }
+    this.lastInputs.space = spaceDown;
+
+    // Client-side smooth movement: interpolate toward server positions using 3 tiles/sec speed
+    // Track if any direction key is currently held
+    const currentDir = isKeyDown('w') ? 'up'
+      : isKeyDown('s') ? 'down'
+      : isKeyDown('a') ? 'left'
+      : isKeyDown('d') ? 'right'
+      : null;
+
+    for (const [id, el] of this.playerSprites.entries()) {
+      const target = this.serverPositions.get(id);
+      if (!target) continue;
+
+      const current = this.displayPositions.get(id) || { rowPrecise: target.rowPrecise, colPrecise: target.colPrecise };
+      const speed = this.speedTilesPerSec * dt;
+      let newRow = current.rowPrecise;
+      let newCol = current.colPrecise;
+
+      // Smooth interpolation toward target (same logic as player.js)
+      if (Math.abs(newRow - target.rowPrecise) > 0.0001) {
+        const dir = target.rowPrecise > newRow ? 1 : -1;
+        const remaining = Math.abs(target.rowPrecise - newRow);
+        const step = Math.min(speed, remaining);
+        newRow += dir * step;
+      } else if (Math.abs(newCol - target.colPrecise) > 0.0001) {
+        const dir = target.colPrecise > newCol ? 1 : -1;
+        const remaining = Math.abs(target.colPrecise - newCol);
+        const step = Math.min(speed, remaining);
+        newCol += dir * step;
+      }
+
+      // Check if player is moving (position hasn't reached target yet)
+      const isMoving = Math.abs(newRow - target.rowPrecise) > 0.0001 || Math.abs(newCol - target.colPrecise) > 0.0001;
+      
+      // For local player: also animate if input is being held (responsive feedback)
+      const isLocalPlayerAnimating = (id === this.localPlayerId && currentDir) || isMoving;
+      
+      // Update per-player animation time
+      if (isLocalPlayerAnimating) {
+        const currentAnimTime = this.animationTime.get(id) || 0;
+        this.animationTime.set(id, currentAnimTime + dt);
+      } else {
+        this.animationTime.set(id, 0);
+      }
+
+      const animTime = this.animationTime.get(id) || 0;
+      const totalFrames = 4;
+      const frameIndex = isLocalPlayerAnimating ? Math.floor((animTime / this.frameDuration) % totalFrames) + 1 : 1;
+
+      el.classList.remove('player-dir-up','player-dir-down','player-dir-left','player-dir-right','frame-1','frame-2','frame-3','frame-4');
+      el.classList.add(`player-dir-${target.lastMoveDir}`, `frame-${frameIndex}`);
+      el.style.transform = `translate(${newCol * TILE_SIZE}px, ${newRow * TILE_SIZE}px)`;
+
+      this.prevPlayerPositions.set(id, { rowPrecise: newRow, colPrecise: newCol });
+      this.displayPositions.set(id, { rowPrecise: newRow, colPrecise: newCol });
+    }
+  },
+  render() {
+    // Visuals are updated in onGameState; we keep this for future effects.
+  },
+};
+
+export default GameSceneMultiplayer;

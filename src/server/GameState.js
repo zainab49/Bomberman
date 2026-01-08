@@ -1,0 +1,400 @@
+import { createMap, TILE_EMPTY, TILE_WALL, TILE_BLOCK, ROWS, COLS } from '../../src/game/map.js';
+
+/**
+ * Server-side game state manager
+ * Tracks all players, bombs, explosions, powerups, and game progress
+ */
+export class GameState {
+  constructor() {
+    this.players = new Map(); // playerId -> ServerPlayer
+    this.map = createMap();
+    this.bombs = []; // { row, col, timer, playerId }
+    this.explosions = []; // { row, col, timer }
+    this.powerups = []; // { row, col, type }
+    this.gameRunning = false;
+    this.gameOverPlayer = null; // playerId of last remaining player
+  }
+
+  /**
+   * Add a new player to the game
+   */
+  addPlayer(playerId, nickname, character) {
+    const { spawnRow, spawnCol } = this.getSpawnPosition(this.players.size);
+    
+    const player = {
+      id: playerId,
+      nickname: nickname,
+      character: character,
+      row: spawnRow,
+      col: spawnCol,
+      rowPrecise: spawnRow,
+      colPrecise: spawnCol,
+      lives: 3,
+      isAlive: true,
+      respawnTimer: 0,
+      maxBombs: 1,
+      bombRange: 2,
+      bombCount: 0,
+      speedBoosts: 0,
+      lastMoveDir: 'down',
+      isMoving: false,
+      targetRow: null,
+      targetCol: null,
+    };
+
+    this.players.set(playerId, player);
+    return player;
+  }
+
+  /**
+   * Get spawn position based on player count
+   * Corners: top-left, top-right, bottom-left, bottom-right
+   */
+  getSpawnPosition(playerIndex) {
+    const spawns = [
+      { spawnRow: 1, spawnCol: 1 },           // top-left
+      { spawnRow: 1, spawnCol: COLS - 2 },    // top-right
+      { spawnRow: ROWS - 2, spawnCol: 1 },    // bottom-left
+      { spawnRow: ROWS - 2, spawnCol: COLS - 2 }, // bottom-right
+    ];
+    return spawns[playerIndex % spawns.length];
+  }
+
+  /**
+   * Remove player from game
+   */
+  removePlayer(playerId) {
+    this.players.delete(playerId);
+  }
+
+  /**
+   * Update player smooth movement
+   */
+  updatePlayerMovement(playerId, dt) {
+    const player = this.players.get(playerId);
+    if (!player || !player.isAlive) return;
+
+    const speedTilesPerSec = 3 + (player.speedBoosts * 0.5);
+    const speed = speedTilesPerSec * dt;
+
+    if (player.targetRow !== null && player.targetCol !== null) {
+      if (player.targetRow !== player.rowPrecise) {
+        const dir = player.targetRow > player.rowPrecise ? 1 : -1;
+        const remaining = Math.abs(player.targetRow - player.rowPrecise);
+        const step = Math.min(speed, remaining);
+        player.rowPrecise += dir * step;
+      } else if (player.targetCol !== player.colPrecise) {
+        const dir = player.targetCol > player.colPrecise ? 1 : -1;
+        const remaining = Math.abs(player.targetCol - player.colPrecise);
+        const step = Math.min(speed, remaining);
+        player.colPrecise += dir * step;
+      }
+
+      // Arrived at target
+      if (Math.abs(player.rowPrecise - player.targetRow) < 0.0001 && 
+          Math.abs(player.colPrecise - player.targetCol) < 0.0001) {
+        player.rowPrecise = player.targetRow;
+        player.colPrecise = player.targetCol;
+        player.row = player.targetRow;
+        player.col = player.targetCol;
+        player.targetRow = null;
+        player.targetCol = null;
+        player.isMoving = false;
+      }
+    }
+  }
+
+  /**
+   * Move player toward target tile if walkable
+   */
+  movePlayer(playerId, direction) {
+    const player = this.players.get(playerId);
+    if (!player || !player.isAlive) return false;
+
+    let newRow = player.row;
+    let newCol = player.col;
+
+    switch (direction) {
+      case 'up': newRow--; break;
+      case 'down': newRow++; break;
+      case 'left': newCol--; break;
+      case 'right': newCol++; break;
+      default: return false;
+    }
+
+    // Check bounds
+    if (newRow < 0 || newRow >= ROWS || newCol < 0 || newCol >= COLS) {
+      return false;
+    }
+
+    // Check if tile is walkable
+    if (this.map[newRow][newCol] !== TILE_EMPTY) {
+      return false;
+    }
+
+    // Check if bomb at target
+    if (this.isBombAt(newRow, newCol)) {
+      return false;
+    }
+
+    // If already moving, allow direction change if we're close to current target
+    if (player.targetRow !== null || player.targetCol !== null) {
+      const nearTarget = Math.abs(player.rowPrecise - player.targetRow) < 0.1 && 
+                         Math.abs(player.colPrecise - player.targetCol) < 0.1;
+      if (!nearTarget) {
+        return false; // Too far from current target, can't change direction yet
+      }
+    }
+
+    player.targetRow = newRow;
+    player.targetCol = newCol;
+    player.lastMoveDir = direction;
+    player.isMoving = true;
+    return true;
+  }
+
+  /**
+   * Check if bomb exists at position
+   */
+  isBombAt(row, col) {
+    return this.bombs.some(b => b.row === row && b.col === col);
+  }
+
+  /**
+   * Place bomb at player position
+   */
+  placeBomb(playerId) {
+    const player = this.players.get(playerId);
+    if (!player || !player.isAlive || player.bombCount >= player.maxBombs) {
+      return false;
+    }
+
+    if (this.isBombAt(player.row, player.col)) {
+      return false;
+    }
+
+    this.bombs.push({
+      row: player.row,
+      col: player.col,
+      timer: 3.0,
+      playerId: playerId,
+    });
+
+    player.bombCount++;
+    return true;
+  }
+
+  /**
+   * Update bombs and handle explosions
+   */
+  updateBombs(dt) {
+    const explosions = [];
+
+    for (let i = this.bombs.length - 1; i >= 0; i--) {
+      const bomb = this.bombs[i];
+      bomb.timer -= dt;
+
+      if (bomb.timer <= 0) {
+        // Explode
+        explosions.push(...this.createExplosion(bomb.row, bomb.col, bomb.playerId));
+        this.bombs.splice(i, 1);
+
+        const player = this.players.get(bomb.playerId);
+        if (player) {
+          player.bombCount--;
+        }
+      }
+    }
+
+    return explosions;
+  }
+
+  /**
+   * Create explosion pattern and return explosion data
+   */
+  createExplosion(centerRow, centerCol, playerId) {
+    const player = this.players.get(playerId);
+    const explosionRange = player ? player.bombRange : 2;
+    const explosions = [];
+    const directions = [
+      { dr: -1, dc: 0 }, // up
+      { dr: 1, dc: 0 },  // down
+      { dr: 0, dc: -1 }, // left
+      { dr: 0, dc: 1 }   // right
+    ];
+
+    // Center explosion
+    explosions.push({ row: centerRow, col: centerCol, timer: 0.6 });
+    this.checkExplosionHit(centerRow, centerCol);
+
+    // Directional explosions
+    for (let dir of directions) {
+      for (let i = 1; i <= explosionRange; i++) {
+        const row = centerRow + (dir.dr * i);
+        const col = centerCol + (dir.dc * i);
+
+        // Bounds check
+        if (row < 0 || row >= ROWS || col < 0 || col >= COLS) break;
+
+        // Hit wall
+        if (this.map[row][col] === TILE_WALL) break;
+
+        explosions.push({ row, col, timer: 0.6 });
+        this.checkExplosionHit(row, col);
+
+        // Hit block
+        if (this.map[row][col] === TILE_BLOCK) {
+          this.map[row][col] = TILE_EMPTY;
+          // Spawn powerup (40% chance)
+          if (Math.random() < 0.4) {
+            const types = ['bomb', 'flame', 'speed'];
+            const type = types[Math.floor(Math.random() * types.length)];
+            this.powerups.push({ row, col, type });
+          }
+          break;
+        }
+      }
+    }
+
+    this.explosions.push(...explosions);
+    return explosions;
+  }
+
+  /**
+   * Check if player is hit by explosion
+   */
+  checkExplosionHit(row, col) {
+    for (const [, player] of this.players) {
+      if (player.isAlive && player.row === row && player.col === col) {
+        this.damagePlayer(player.id);
+      }
+    }
+  }
+
+  /**
+   * Damage a player (lose life)
+   */
+  damagePlayer(playerId) {
+    const player = this.players.get(playerId);
+    if (!player) return;
+
+    player.lives--;
+    if (player.lives > 0) {
+      player.isAlive = false;
+      player.respawnTimer = 2.0;
+
+      // Reposition to spawn
+      const { spawnRow, spawnCol } = this.getSpawnPosition(
+        Array.from(this.players.values()).findIndex(p => p.id === playerId)
+      );
+      player.row = spawnRow;
+      player.col = spawnCol;
+      player.rowPrecise = spawnRow;
+      player.colPrecise = spawnCol;
+      player.targetRow = null;
+      player.targetCol = null;
+      player.lastMoveDir = 'down';
+    } else {
+      player.isAlive = false;
+    }
+  }
+
+  /**
+   * Update respawn timers
+   */
+  updateRespawns(dt) {
+    for (const [, player] of this.players) {
+      if (!player.isAlive && player.lives > 0) {
+        player.respawnTimer -= dt;
+        if (player.respawnTimer <= 0) {
+          player.isAlive = true;
+          player.respawnTimer = 0;
+        }
+      }
+    }
+  }
+
+  /**
+   * Update and clear expired explosions
+   */
+  updateExplosions(dt) {
+    for (let i = this.explosions.length - 1; i >= 0; i--) {
+      this.explosions[i].timer -= dt;
+      if (this.explosions[i].timer <= 0) {
+        this.explosions.splice(i, 1);
+      }
+    }
+  }
+
+  /**
+   * Check powerup collection
+   */
+  checkPowerupCollection() {
+    for (const [, player] of this.players) {
+      if (!player.isAlive) continue;
+
+      for (let i = this.powerups.length - 1; i >= 0; i--) {
+        const powerup = this.powerups[i];
+        if (powerup.row === player.row && powerup.col === player.col) {
+          this.collectPowerup(player.id, powerup.type);
+          this.powerups.splice(i, 1);
+        }
+      }
+    }
+  }
+
+  /**
+   * Collect a powerup
+   */
+  collectPowerup(playerId, type) {
+    const player = this.players.get(playerId);
+    if (!player) return;
+
+    switch (type) {
+      case 'bomb':
+        player.maxBombs++;
+        break;
+      case 'flame':
+        player.bombRange++;
+        break;
+      case 'speed':
+        player.speedBoosts++;
+        break;
+    }
+  }
+
+  /**
+   * Get game state snapshot for clients
+   */
+  getState() {
+    return {
+      players: Array.from(this.players.values()).map(p => ({
+        id: p.id,
+        nickname: p.nickname,
+        character: p.character,
+        row: p.row,
+        col: p.col,
+        rowPrecise: p.rowPrecise,
+        colPrecise: p.colPrecise,
+        lives: p.lives,
+        isAlive: p.isAlive,
+        lastMoveDir: p.lastMoveDir,
+      })),
+      bombs: this.bombs.map(b => ({ row: b.row, col: b.col, timer: b.timer })),
+      explosions: this.explosions.map(e => ({ row: e.row, col: e.col })),
+      powerups: this.powerups,
+      map: this.map,
+    };
+  }
+
+  /**
+   * Check win condition
+   */
+  getWinner() {
+    const alive = Array.from(this.players.values()).filter(p => p.lives > 0);
+    if (alive.length === 1) {
+      return alive[0];
+    }
+    return null;
+  }
+}

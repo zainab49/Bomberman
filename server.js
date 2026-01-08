@@ -1,10 +1,15 @@
 import http from 'http';
+import { WebSocketServer } from 'ws';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { GameServer } from './src/server/GameServer.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+// Initialize game server
+const gameServer = new GameServer();
 
 const server = http.createServer((req, res) => {
   let filePath = '';
@@ -64,7 +69,34 @@ const server = http.createServer((req, res) => {
 });
 
 const PORT = process.env.PORT || 3000;
+
+// Upgrade HTTP to WebSocket
+const wss = new WebSocketServer({ server });
+
+wss.on('connection', (ws) => {
+  console.log('[WebSocket] New connection');
+  
+  // Assign playerId and register client
+  const playerId = gameServer.nextPlayerId;
+  gameServer.addClient(playerId, ws);
+  gameServer.nextPlayerId++;
+
+  // Handle incoming messages from this client
+  ws.on('message', (data) => {
+    try {
+      gameServer.handleMessage(playerId, JSON.parse(data));
+    } catch (err) {
+      console.error(`[WebSocket] Error processing message from Player ${playerId}:`, err);
+    }
+  });
+
+  ws.on('close', () => {
+    gameServer.handleDisconnection(playerId);
+  });
+});
+
 server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
   console.log(`Open http://localhost:${PORT} in your browser`);
+  console.log(`WebSocket server ready at ws://localhost:${PORT}`);
 });
