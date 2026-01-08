@@ -12,6 +12,13 @@ const __dirname = path.dirname(__filename);
 const gameServer = new GameServer();
 
 const server = http.createServer((req, res) => {
+  // Handle missing favicon quietly to avoid console noise
+  if (req.url === '/favicon.ico') {
+    res.writeHead(204, { 'Content-Type': 'image/x-icon' });
+    res.end();
+    return;
+  }
+
   let filePath = '';
   
   // Determine file path based on request URL
@@ -46,6 +53,9 @@ const server = http.createServer((req, res) => {
       break;
     case '.jpg':
       contentType = 'image/jpg';
+      break;
+    case '.ico':
+      contentType = 'image/x-icon';
       break;
   }
   

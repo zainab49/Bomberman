@@ -64,9 +64,25 @@ const GameSceneMultiplayer = {
     }
   },
 
+  updateMapBlocks(map) {
+    // Update blocks that were destroyed by explosions
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const tile = this.tileElements[r]?.[c];
+        if (!tile) continue;
+        const tileType = map[r][c];
+        if (tileType === TILE_EMPTY) {
+          tile.classList.remove('block', 'wall');
+          tile.classList.add('empty');
+        }
+      }
+    }
+  },
+
   onGameState(state) {
     this.lastState = state;
     this.buildMapIfNeeded(state.map);
+    this.updateMapBlocks(state.map); // Update blocks in case any were destroyed
 
     // HUD lives for local player
     const me = state.players.find(p => p.id === this.localPlayerId);
@@ -77,9 +93,7 @@ const GameSceneMultiplayer = {
       for (let c = 0; c < COLS; c++) {
         const el = this.tileElements[r][c];
         if (!el) continue;
-        if (!el.classList.contains('fire')) {
-          el.classList.remove('bomb', 'bomb-black', 'bomb-red', 'exploding', 'powerup-bomb', 'powerup-flame', 'powerup-speed', 'frame-1', 'frame-2');
-        }
+        el.classList.remove('bomb', 'bomb-black', 'bomb-red', 'exploding', 'fire', 'fire-1', 'fire-2', 'powerup-bomb', 'powerup-flame', 'powerup-speed', 'frame-1', 'frame-2');
       }
     }
 
