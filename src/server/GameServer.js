@@ -1,4 +1,5 @@
 ﻿import { GameState } from './GameState.js';
+import { AIController } from './AIController.js';
 
 /**
  * Game server manager
@@ -7,6 +8,7 @@
 export class GameServer {
   constructor() {
     this.gameState = new GameState();
+    this.aiController = new AIController(this.gameState);
     this.clients = new Map(); // playerId -> { ws, nickname, character, ready }
     this.nextPlayerId = 1;
     this.maxPlayers = 4;
@@ -237,6 +239,7 @@ export class GameServer {
     this.isRunning = false;
     this.inLobby = true;
     this.gameState = new GameState();
+    this.aiController = new AIController(this.gameState); // Reset AI controller
   }
 
   /**
@@ -293,6 +296,9 @@ export class GameServer {
 
     const tick = () => {
       if (!this.isRunning) return;
+
+      // Update AI behavior
+      this.aiController.updateAllAI(dt);
 
       // Update player movement
       for (const [playerId] of this.gameState.players) {
