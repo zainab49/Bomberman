@@ -13,7 +13,7 @@ export class GameServer {
     this.gameTickRate = 60; // FPS
     this.isRunning = false;
     this.inLobby = true;
-    this.MIN_PLAYERS_TO_START = 2;
+    this.MIN_PLAYERS_TO_START = 1; // Allow single player with AI
   }
 
   /**
@@ -135,12 +135,13 @@ export class GameServer {
     if (!this.inLobby) return;
 
     const readyPlayers = Array.from(this.clients.values()).filter(c => c.ready).length;
-    const totalPlayers = this.gameState.players.size;
+    const totalHumanPlayers = Array.from(this.clients.values()).length;
 
-    console.log(`[Server] Ready: ${readyPlayers}/${totalPlayers}`);
+    console.log(`[Server] Ready: ${readyPlayers}/${totalHumanPlayers} human players`);
 
-    if (readyPlayers >= this.MIN_PLAYERS_TO_START && readyPlayers === totalPlayers) {
-      console.log('[Server] All players ready, starting game!');
+    // Start game when all human players are ready (AI players will be added automatically)
+    if (readyPlayers >= this.MIN_PLAYERS_TO_START && readyPlayers === totalHumanPlayers) {
+      console.log('[Server] All human players ready, starting game with AI!');
       this.startGame();
     }
   }

@@ -13,6 +13,9 @@ export class GameState {
     this.powerups = []; // { row, col, type }
     this.gameRunning = false;
     this.gameOverPlayer = null; // playerId of last remaining player
+    
+    // Clear safe zones around all spawn points
+    this.clearAllSpawnSafeZones();
   }
 
   /**
@@ -58,6 +61,63 @@ export class GameState {
       { spawnRow: ROWS - 2, spawnCol: COLS - 2 }, // bottom-right
     ];
     return spawns[playerIndex % spawns.length];
+  }
+
+  /**
+   * Clear safe zones around all spawn points
+   */
+  clearAllSpawnSafeZones() {
+    const spawns = [
+      { row: 1, col: 1 },           // top-left
+      { row: 1, col: COLS - 2 },    // top-right
+      { row: ROWS - 2, col: 1 },    // bottom-left
+      { row: ROWS - 2, col: COLS - 2 }, // bottom-right
+    ];
+
+    for (const spawn of spawns) {
+      this.clearSafeZone(spawn.row, spawn.col);
+    }
+  }
+
+  /**
+   * Clear a safe zone around a spawn point
+   * Ensures the player has escape paths and won't be trapped
+   */
+  clearSafeZone(centerRow, centerCol) {
+    // Clear a 3x3 area around the spawn point
+    for (let rowOffset = -1; rowOffset <= 1; rowOffset++) {
+      for (let colOffset = -1; colOffset <= 1; colOffset++) {
+        const row = centerRow + rowOffset;
+        const col = centerCol + colOffset;
+        
+        // Check bounds
+        if (row >= 0 && row < ROWS && col >= 0 && col < COLS) {
+          // Only clear destructible blocks, never walls
+          if (this.map[row][col] === TILE_BLOCK) {
+            this.map[row][col] = TILE_EMPTY;
+          }
+        }
+      }
+    }
+    
+    // Ensure additional escape paths in cardinal directions
+    const escapeDirections = [
+      { dr: -2, dc: 0 },  // up
+      { dr: 2, dc: 0 },   // down  
+      { dr: 0, dc: -2 },  // left
+      { dr: 0, dc: 2 }    // right
+    ];
+    
+    for (const dir of escapeDirections) {
+      const row = centerRow + dir.dr;
+      const col = centerCol + dir.dc;
+      
+      if (row >= 0 && row < ROWS && col >= 0 && col < COLS) {
+        if (this.map[row][col] === TILE_BLOCK) {
+          this.map[row][col] = TILE_EMPTY;
+        }
+      }
+    }
   }
 
   /**
