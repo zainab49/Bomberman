@@ -28,13 +28,18 @@ const PLAYER_CHARACTER_CLASSES = [
 const GameScene = {
   init() {
     this.map = createMap();
-    this.player = new Player(1, 1);
+    
+    // AI Configuration
+    this.aiCount = 2; // Hardcoded for now - can be made configurable later
+    
+    // Initialize players array
+    this.players = [];
+    this.initializePlayers();
+    
     this.bombs = [];
     this.powerups = [];  // Track power-ups on the map
     this.explosions = []; // Track active explosions
     this.tileElements = [];
-    this.playerRow = 1;
-    this.playerCol = 1;
     this.gameOver = false;
     this.animationTime = 0;
     this.frameDuration = 0.15; // 0.15 seconds per frame
@@ -46,7 +51,7 @@ const GameScene = {
     
     // Add lives display
     this.livesDisplay = create("div", {
-      text: `Lives: ${this.player.lives}`,
+      text: `Lives: ${this.getHumanPlayer().lives}`,
       classes: "lives-display",
       parent: root
     });
@@ -81,17 +86,25 @@ const GameScene = {
       }
     }
     
-    // Create overlay player sprite for smooth movement
-    this.playerSprite = create("div", {
-      classes: [
-        'player-sprite',
-        `player-character-${playerCharacter}`,
-        'player-dir-down',
-        'frame-1'
-      ],
-      styles: { left: "0px", top: "0px" },
-      parent: mapContainer
-    });
+    // Create overlay sprites for all players
+    this.playerSprites = [];
+    for (let i = 0; i < this.players.length; i++) {
+      const player = this.players[i];
+      const characterClass = player.isHuman() ? playerCharacter : playerCharacters[i % playerCharacters.length];
+      
+      const sprite = create("div", {
+        classes: [
+          'player-sprite',
+          `player-character-${characterClass}`,
+          'player-dir-down',
+          'frame-1'
+        ],
+        styles: { left: "0px", top: "0px" },
+        parent: mapContainer
+      });
+      
+      this.playerSprites.push(sprite);
+    }
     
     // Create game over modal (hidden initially)
     this.gameOverModal = create("div", {
@@ -143,6 +156,36 @@ const GameScene = {
         }
       }
     });
+  },
+
+  // Player management methods
+  initializePlayers() {
+    this.players = [];
+    
+    // Define spawn positions for up to 4 players
+    const spawnPositions = [
+      { row: 1, col: 1 },     // Top-left (human player)
+      { row: 1, col: 13 },    // Top-right (AI 1)
+      { row: 11, col: 1 },    // Bottom-left (AI 2)
+      { row: 11, col: 13 }    // Bottom-right (AI 3)
+    ];
+    
+    // Create 1 human player (always first)
+    this.players.push(new Player(spawnPositions[0].row, spawnPositions[0].col, 'human'));
+    
+    // Create AI players (max total of 4 players)
+    const totalPlayers = Math.min(1 + this.aiCount, 4);
+    for (let i = 1; i < totalPlayers; i++) {
+      this.players.push(new Player(spawnPositions[i].row, spawnPositions[i].col, 'ai'));
+    }
+  },
+
+  getHumanPlayer() {
+    return this.players.find(player => player.isHuman());
+  },
+
+  getAIPlayers() {
+    return this.players.filter(player => player.isAI());
   },
 
   isBombAt(row, col) {
@@ -201,16 +244,18 @@ const GameScene = {
   },
 
   explodeTile(row, col) {
-    // Check if player is on this tile
-    const playerPos = this.player.getPosition();
-    if (playerPos.row === row && playerPos.col === col && this.player.isAlive) {
-      this.player.takeDamage();
-      
-      // Check for game over
-      if (this.player.isDead()) {
-        this.gameOver = true;
-        this.showGameOverModal();
-        console.log("GAME OVER! Player has no lives left.");
+    // Check if any player is on this tile
+    for (let player of this.players) {
+      const playerPos = player.getPosition();
+      if (playerPos.row === row && playerPos.col === col && player.isAlive) {
+        player.takeDamage();
+        
+        // Check if this was the human player and they died
+        if (player.isHuman() && player.isDead()) {
+          this.gameOver = true;
+          this.showGameOverModal();
+          console.log("GAME OVER! Human player has no lives left.");
+        }
       }
     }
 
@@ -294,10 +339,14 @@ const GameScene = {
       return;
     }
     
-    this.player.update(dt, this.map, this);
+    // Update all players
+    for (let player of this.players) {
+      player.update(dt, this.map, this);
+    }
     
-    // Update animation time based on actual movement state
-    if (this.player.getIsMoving()) {
+    // Update animation time based on human player's movement state
+    const humanPlayer = this.getHumanPlayer();
+    if (humanPlayer && humanPlayer.getIsMoving()) {
       this.animationTime += dt;
     } else {
       this.animationTime = 0; // Reset when not moving
@@ -333,68 +382,89 @@ const GameScene = {
         this.createExplosion(bomb.row, bomb.col);
         // Remove the expired bomb
         this.bombs.splice(i, 1);
-        // Decrement player bomb count
-        this.player.removeBomb();
+        
+        // Decrement bomb count for the player who placed it
+        // For now, we'll assume all bombs belong to the human player
+        // TODO: Track bomb ownership when implementing AI bomb placement
+        const humanPlayer = this.getHumanPlayer();
+        if (humanPlayer) {
+          humanPlayer.removeBomb();
+        }
       }
     }
     
-    // Check for powerup collection
-    const playerPos = this.player.getPosition();
+    // Check for powerup collection by any player
     for (let i = this.powerups.length - 1; i >= 0; i--) {
       const powerup = this.powerups[i];
       const powerupPos = powerup.getPosition();
       
-      if (playerPos.row === powerupPos.row && playerPos.col === powerupPos.col) {
-        // Player collected the powerup
-        this.player.collectPowerup(powerup.getType());
-        this.powerups.splice(i, 1);
+      for (let player of this.players) {
+        const playerPos = player.getPosition();
+        if (playerPos.row === powerupPos.row && playerPos.col === powerupPos.col) {
+          // Player collected the powerup
+          player.collectPowerup(powerup.getType());
+          this.powerups.splice(i, 1);
+          break; // Exit inner loop since powerup is consumed
+        }
       }
     }
     
-    // Handle bomb placement
+    // Handle bomb placement (only for human player)
     if (isKeyDown(" ")) {
-      const { row, col } = this.player.getPosition();
-      
-      // Check if there's already a bomb at this position and if player can place more bombs
-      if (!this.isBombAt(row, col) && this.player.canPlaceBomb()) {
-        this.bombs.push(new Bomb(row, col));
-        this.player.placeBomb(); // Track bomb count
-        // Store the bomb position so player can step off it
-        this.player.lastBombPos = { row, col };
+      const humanPlayer = this.getHumanPlayer();
+      if (humanPlayer) {
+        const { row, col } = humanPlayer.getPosition();
+        
+        // Check if there's already a bomb at this position and if player can place more bombs
+        if (!this.isBombAt(row, col) && humanPlayer.canPlaceBomb()) {
+          this.bombs.push(new Bomb(row, col));
+          humanPlayer.placeBomb(); // Track bomb count
+          // Store the bomb position so player can step off it
+          humanPlayer.lastBombPos = { row, col };
+        }
       }
     }
   },
 
   render() {
     // Update lives display
-    this.livesDisplay.textContent = `Lives: ${this.player.lives}`;
+    const humanPlayer = this.getHumanPlayer();
+    if (humanPlayer) {
+      this.livesDisplay.textContent = `Lives: ${humanPlayer.lives}`;
+    }
     
-    const { row, col } = this.player.getPosition();
-    const playerDir = this.player.getDirection();
-    const playerMoving = this.player.getIsMoving();
-    const totalFrames = 4;
-    const frameIndex = playerMoving ? Math.floor((this.animationTime / this.frameDuration) % totalFrames) + 1 : 1;
-    const frameClass = `frame-${frameIndex}`;
-    const playerClasses = [
-      'player-dir-up',
-      'player-dir-down',
-      'player-dir-left',
-      'player-dir-right',
-      frameClass,
-      ...PLAYER_CHARACTER_CLASSES
-    ];
-    
-    // Update overlay player sprite classes and position
-    if (this.playerSprite) {
-      // Remove previous direction/frame classes
-      this.playerSprite.classList.remove('player-dir-up','player-dir-down','player-dir-left','player-dir-right','frame-1','frame-2','frame-3','frame-4');
-      // Add current direction and frame class
-      this.playerSprite.classList.add(`player-dir-${playerDir}`, frameClass);
+    // Render all players
+    for (let i = 0; i < this.players.length; i++) {
+      const player = this.players[i];
+      const sprite = this.playerSprites[i];
+      
+      if (!sprite || !player) continue;
+      
+      const { row, col } = player.getPosition();
+      const playerDir = player.getDirection();
+      const playerMoving = player.getIsMoving();
+      const totalFrames = 4;
+      const frameIndex = playerMoving ? Math.floor((this.animationTime / this.frameDuration) % totalFrames) + 1 : 1;
+      const frameClass = `frame-${frameIndex}`;
+      
+      // Get character class for this player
+      const characterClass = player.isHuman() ? playerCharacter : playerCharacters[i % playerCharacters.length];
+      
+      const playerClasses = [
+        'player-sprite',
+        `player-character-${characterClass}`,
+        `player-dir-${playerDir}`,
+        frameClass
+      ];
+      
+      // Update sprite classes and position
+      sprite.className = playerClasses.join(' ');
+      
       // Update pixel position
-      const precise = this.player.getPrecisePosition();
+      const precise = player.getPrecisePosition();
       const left = precise.col * 45;
       const top = precise.row * 45;
-      this.playerSprite.style.transform = `translate(${left}px, ${top}px)`;
+      sprite.style.transform = `translate(${left}px, ${top}px)`;
     }
     
     // Clear old bomb and powerup classes from all tiles

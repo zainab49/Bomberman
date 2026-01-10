@@ -149,11 +149,37 @@ export class GameServer {
    * Start game
    */
   startGame() {
+    // Add AI players to fill up to 4 total players
+    this.addAIPlayers();
+    
     this.inLobby = false;
     this.isRunning = true;
     console.log(`[Server] Game started with ${this.gameState.players.size} players`);
     this.broadcastMessage('gameStart', {});
     this.gameLoop();
+  }
+
+  /**
+   * Add AI players to reach desired player count
+   */
+  addAIPlayers() {
+    const targetPlayerCount = 3; // 1 human + 2 AI for testing
+    const currentPlayers = this.gameState.players.size;
+    const aiCharacters = ['frost', 'sage', 'ninja']; // Different characters for AI
+    
+    for (let i = currentPlayers; i < targetPlayerCount && i < this.maxPlayers; i++) {
+      const aiId = -1000 - i; // Use negative IDs for AI players
+      const aiNickname = `AI_${i}`;
+      const aiCharacter = aiCharacters[i % aiCharacters.length];
+      
+      // Add AI player to game state
+      const aiPlayer = this.gameState.addPlayer(aiId, aiNickname, aiCharacter);
+      
+      // Mark as AI for future reference (could be used for AI logic)
+      aiPlayer.isAI = true;
+      
+      console.log(`[Server] Added AI player: ${aiNickname} (${aiCharacter})`);
+    }
   }
 
   /**
