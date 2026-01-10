@@ -50,6 +50,12 @@ export class AIController {
       player.aiState.decisionCooldown = decisionInterval;
       player.aiState.lastDecisionTime = Date.now();
     }
+
+    // Make bomb placement decisions (separate from movement)
+    if (player.aiState.bombCooldown <= 0 && player.bombCount < player.maxBombs) {
+      this.makeBombDecision(player);
+      player.aiState.bombCooldown = 0.8; // Wait 0.8 seconds between bomb decisions (more frequent)
+    }
   }
 
   /**
@@ -97,6 +103,282 @@ export class AIController {
 
     // Debug logging disabled - uncomment if needed for debugging
     // console.log(`[AI] Player ${player.id} ${inDanger ? 'ESCAPING' : 'exploring'} - moving ${chosenDirection}`);
+  }
+
+  /**
+   * Make a bomb placement decision for an AI player
+   */
+  makeBombDecision(player) {
+    console.log(`[AI Debug] Player ${player.id} considering bomb placement...`);
+    
+    // Never place bombs when in immediate danger
+    if (!this.isPositionSafeFromBombs(player.row, player.col)) {
+      console.log(`[AI Debug] Player ${player.id} is in danger, not placing bomb`);
+      return false;
+    }
+
+    // Check if we can place a bomb at current position
+    if (this.gameState.isBombAt(player.row, player.col)) {
+      console.log(`[AI Debug] Player ${player.id} - bomb already at position`);
+      return false;
+    }
+
+    // Check bomb capacity
+    if (player.bombCount >= player.maxBombs) {
+      console.log(`[AI Debug] Player ${player.id} has reached max bombs (${player.bombCount}/${player.maxBombs})`);
+      return false;
+    }
+
+    // Calculate strategic value of placing a bomb here
+    const bombValue = this.calculateBombValue(player.row, player.col, player);
+    const threshold = this.getBombPlacementThreshold(player);
+    
+    console.log(`[AI Debug] Player ${player.id} bomb value: ${bombValue}, threshold: ${threshold}`);
+    
+    // TEMPORARY: For testing, place bombs even with negative value
+    if (bombValue >= -5) { // Allow bombs even with bad strategic value for testing
+      // Ensure we have a safe escape route before placing bomb
+      if (this.hasEscapeRoute(player.row, player.col, player)) {
+        const success = this.gameState.placeBomb(player.id);
+        if (success) {
+          console.log(`[AI] Player ${player.id} placed bomb at (${player.row}, ${player.col}) - value: ${bombValue} (TESTING MODE)`);
+          return true;
+        } else {
+          console.log(`[AI Debug] Player ${player.id} failed to place bomb`);
+        }
+      } else {
+        console.log(`[AI Debug] Player ${player.id} has no escape route`);
+      }
+    } else {
+      console.log(`[AI Debug] Player ${player.id} bomb value too low (${bombValue} < -5)`);
+    }
+    
+    return false;
+  }
+
+  /**
+   * Calculate strategic value of placing a bomb at given position
+   */
+  calculateBombValue(row, col, player) {
+    let value = 0;
+    const bombRange = player.bombRange;
+    const directions = [
+      { dr: -1, dc: 0 }, // up
+      { dr: 1, dc: 0 },  // down
+      { dr: 0, dc: -1 }, // left
+      { dr: 0, dc: 1 }   // right
+    ];
+
+    // Value for destroying blocks (primary goal)
+    let blocksInRange = 0;
+    for (let dir of directions) {
+      for (let i = 1; i <= bombRange; i++) {
+        const checkRow = row + (dir.dr * i);
+        const checkCol = col + (dir.dc * i);
+
+        // Check bounds
+        if (checkRow < 0 || checkRow >= ROWS || checkCol < 0 || checkCol >= COLS) {
+          break;
+        }
+
+        // Hit wall - stop explosion
+        if (this.gameState.map[checkRow][checkCol] === TILE_WALL) {
+          break;
+        }
+
+        // Hit destructible block - valuable!
+        if (this.gameState.map[checkRow][checkCol] === TILE_BLOCK) {
+          value += 10; // High value for destroying blocks
+          blocksInRange++;
+          break; // Block stops explosion
+        }
+      }
+    }
+
+    // Bonus for hitting multiple blocks
+    if (blocksInRange >= 2) {
+      value += 5; // Bonus for efficient bomb placement
+    }
+
+    // Value for threatening other players (secondary goal)
+    let playersInRange = 0;
+    for (const [, otherPlayer] of this.gameState.players.entries()) {
+      if (otherPlayer.id !== player.id && otherPlayer.isAlive) {
+        if (this.wouldBombHitPlayer(row, col, otherPlayer, bombRange)) {
+          value += 5; // Medium value for threatening players
+          playersInRange++;
+        }
+      }
+    }
+
+    // Bonus for threatening multiple players
+    if (playersInRange >= 2) {
+      value += 3; // Small bonus for area control
+    }
+
+    // Check if this position is adjacent to destructible blocks (easier targeting)
+    const adjacentBlocks = this.countAdjacentBlocks(row, col);
+    if (adjacentBlocks > 0) {
+      value += 3 * adjacentBlocks; // Bonus for being next to blocks
+    }
+
+    // Slight penalty for placing bombs with no strategic value
+    if (value === 0) {
+      value = -1; // Small penalty, but still allow some random bomb placement
+    }
+
+    console.log(`[AI Debug] Bomb value breakdown for player ${player.id} at (${row},${col}): blocks=${blocksInRange}, players=${playersInRange}, adjacent=${adjacentBlocks}, total=${value}`);
+
+    return value;
+  }
+
+  /**
+   * Count destructible blocks adjacent to position
+   */
+  countAdjacentBlocks(row, col) {
+    let count = 0;
+    const directions = [
+      { dr: -1, dc: 0 }, { dr: 1, dc: 0 }, 
+      { dr: 0, dc: -1 }, { dr: 0, dc: 1 }
+    ];
+
+    for (let dir of directions) {
+      const checkRow = row + dir.dr;
+      const checkCol = col + dir.dc;
+      
+      if (checkRow >= 0 && checkRow < ROWS && checkCol >= 0 && checkCol < COLS) {
+        if (this.gameState.map[checkRow][checkCol] === TILE_BLOCK) {
+          count++;
+        }
+      }
+    }
+
+    return count;
+  }
+
+  /**
+   * Check if a bomb at given position would hit a player
+   */
+  wouldBombHitPlayer(bombRow, bombCol, targetPlayer, bombRange) {
+    const { row: playerRow, col: playerCol } = targetPlayer;
+    
+    // Check if player is on same row or column as bomb
+    if (bombRow === playerRow) {
+      const distance = Math.abs(bombCol - playerCol);
+      if (distance <= bombRange) {
+        return !this.isExplosionBlockedByWall(bombRow, bombCol, playerRow, playerCol);
+      }
+    }
+    
+    if (bombCol === playerCol) {
+      const distance = Math.abs(bombRow - playerRow);
+      if (distance <= bombRange) {
+        return !this.isExplosionBlockedByWall(bombRow, bombCol, playerRow, playerCol);
+      }
+    }
+    
+    return false;
+  }
+
+  /**
+   * Get bomb placement threshold based on AI aggressiveness
+   */
+  getBombPlacementThreshold(player) {
+    // AI gets more aggressive as game progresses
+    const alivePlayers = Array.from(this.gameState.players.values()).filter(p => p.lives > 0).length;
+    const hasAdjacentBlocks = this.countAdjacentBlocks(player.row, player.col) > 0;
+    
+    // VERY low thresholds for testing - AI will place bombs frequently
+    let threshold;
+    if (alivePlayers <= 2) {
+      threshold = hasAdjacentBlocks ? 0 : 1; // Almost always place bombs when few players left
+    } else if (alivePlayers <= 3) {
+      threshold = hasAdjacentBlocks ? 0 : 2; // Very aggressive
+    } else {
+      threshold = hasAdjacentBlocks ? 1 : 3; // Still aggressive
+    }
+
+    // Factor in player's power-ups - more bombs = more aggressive
+    if (player.maxBombs >= 3) {
+      threshold -= 1; // More aggressive with more bombs
+    }
+    
+    console.log(`[AI Debug] Player ${player.id} threshold: ${Math.max(0, threshold)}, hasAdjacentBlocks: ${hasAdjacentBlocks}, alivePlayers: ${alivePlayers}`);
+    
+    return Math.max(0, threshold); // Allow threshold of 0 for maximum aggressiveness
+  }
+
+  /**
+   * Check if AI has a safe escape route before placing bomb
+   */
+  hasEscapeRoute(row, col, player) {
+    // TEMPORARY: Always return true for testing
+    console.log(`[AI Debug] Player ${player.id} checking escape routes...`);
+    
+    const bombRange = player.bombRange;
+    const directions = [
+      { dr: -1, dc: 0 }, // up
+      { dr: 1, dc: 0 },  // down
+      { dr: 0, dc: -1 }, // left
+      { dr: 0, dc: 1 }   // right
+    ];
+    
+    let safeRoutes = 0;
+    for (let dir of directions) {
+      const escapeRow = row + dir.dr;
+      const escapeCol = col + dir.dc;
+      
+      // Check if escape position is valid
+      if (!this.isValidMove(escapeRow, escapeCol)) {
+        console.log(`[AI Debug] Invalid move to (${escapeRow}, ${escapeCol})`);
+        continue;
+      }
+      
+      // Check if escape position would be safe from our bomb
+      if (!this.isPositionInBombExplosion(escapeRow, escapeCol, row, col, bombRange)) {
+        // Also check if it's safe from other existing bombs
+        if (this.isPositionSafeFromBombs(escapeRow, escapeCol)) {
+          console.log(`[AI Debug] Safe escape route found: (${escapeRow}, ${escapeCol})`);
+          safeRoutes++;
+        } else {
+          console.log(`[AI Debug] Escape route (${escapeRow}, ${escapeCol}) not safe from other bombs`);
+        }
+      } else {
+        console.log(`[AI Debug] Escape route (${escapeRow}, ${escapeCol}) would be hit by our bomb`);
+      }
+    }
+    
+    // TEMPORARY: Always allow bomb placement for testing
+    console.log(`[AI Debug] Player ${player.id} escape routes: ${safeRoutes} - ALLOWING FOR TESTING`);
+    return true; // Always return true for testing
+  }
+
+  /**
+   * Check if position would be hit by a specific bomb explosion
+   */
+  isPositionInBombExplosion(targetRow, targetCol, bombRow, bombCol, bombRange) {
+    // Check if position is the bomb center
+    if (targetRow === bombRow && targetCol === bombCol) {
+      return true;
+    }
+
+    // Check horizontal explosion line
+    if (targetRow === bombRow) {
+      const distance = Math.abs(targetCol - bombCol);
+      if (distance <= bombRange) {
+        return !this.isExplosionBlockedByWall(bombRow, bombCol, targetRow, targetCol);
+      }
+    }
+
+    // Check vertical explosion line
+    if (targetCol === bombCol) {
+      const distance = Math.abs(targetRow - bombRow);
+      if (distance <= bombRange) {
+        return !this.isExplosionBlockedByWall(bombRow, bombCol, targetRow, targetCol);
+      }
+    }
+
+    return false;
   }
 
   /**
@@ -356,17 +638,23 @@ export class AIController {
   }
 
   /**
-   * Get moves toward interesting targets (destructible blocks)
+   * Get moves toward interesting targets (destructible blocks and power-ups)
    */
   getTargetMoves(player, validMoves) {
     const targetMoves = [];
     const currentRow = player.row;
     const currentCol = player.col;
 
-    // Find nearest destructible block
-    const nearestBlock = this.findNearestDestructibleBlock(currentRow, currentCol);
+    // Priority 1: Find nearest power-up (high priority)
+    const nearestPowerup = this.findNearestPowerup(currentRow, currentCol);
+    let primaryTarget = nearestPowerup;
+
+    // Priority 2: Find nearest destructible block (lower priority)
+    if (!primaryTarget) {
+      primaryTarget = this.findNearestDestructibleBlock(currentRow, currentCol);
+    }
     
-    if (!nearestBlock) {
+    if (!primaryTarget) {
       return []; // No targets found
     }
 
@@ -383,8 +671,8 @@ export class AIController {
       }
 
       // Check if this move brings us closer to the target
-      const currentDistance = Math.abs(currentRow - nearestBlock.row) + Math.abs(currentCol - nearestBlock.col);
-      const newDistance = Math.abs(targetRow - nearestBlock.row) + Math.abs(targetCol - nearestBlock.col);
+      const currentDistance = Math.abs(currentRow - primaryTarget.row) + Math.abs(currentCol - primaryTarget.col);
+      const newDistance = Math.abs(targetRow - primaryTarget.row) + Math.abs(targetCol - primaryTarget.col);
       
       if (newDistance < currentDistance) {
         targetMoves.push(direction);
@@ -392,6 +680,24 @@ export class AIController {
     }
 
     return targetMoves;
+  }
+
+  /**
+   * Find nearest power-up
+   */
+  findNearestPowerup(row, col) {
+    let nearest = null;
+    let minDistance = Infinity;
+
+    for (const powerup of this.gameState.powerups) {
+      const distance = Math.abs(row - powerup.row) + Math.abs(col - powerup.col);
+      if (distance < minDistance) {
+        minDistance = distance;
+        nearest = { row: powerup.row, col: powerup.col, type: powerup.type };
+      }
+    }
+
+    return nearest;
   }
 
   /**
