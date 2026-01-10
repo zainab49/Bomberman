@@ -2,7 +2,10 @@ import { isKeyDown } from '../framework/input.js';
 import { isWalkable } from './map.js';
 
 export class Player {
-  constructor(row = 1, col = 1) {
+  constructor(row = 1, col = 1, type = 'human') {
+    // Player type: 'human' or 'ai'
+    this.type = type;
+    
     // Grid position (fractional for smooth movement)
     this.row = row;
     this.col = col;
@@ -123,6 +126,21 @@ export class Player {
 
   getIsMoving() {
     return this.isMoving;
+  }
+
+  // Player type helpers
+  isAI() {
+    return this.type === 'ai';
+  }
+
+  isHuman() {
+    return this.type === 'human';
+  }
+
+  setType(type) {
+    if (type === 'human' || type === 'ai') {
+      this.type = type;
+    }
   }
 
   takeDamage() {
