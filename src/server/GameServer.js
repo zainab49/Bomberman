@@ -153,6 +153,9 @@ export class GameServer {
     // Add AI players to fill up to 4 total players
     this.addAIPlayers();
     
+    // Debug: Log all player states for verification
+    this.logPlayerStates();
+    
     this.inLobby = false;
     this.isRunning = true;
     console.log(`[Server] Game started with ${this.gameState.players.size} players`);
@@ -161,7 +164,7 @@ export class GameServer {
   }
 
   /**
-   * Add AI players to reach desired player count
+   * Add AI players to reach desired player count (called when game starts)
    */
   addAIPlayers() {
     const targetPlayerCount = 3; // 1 human + 2 AI for testing
@@ -173,14 +176,58 @@ export class GameServer {
       const aiNickname = `AI_${i}`;
       const aiCharacter = aiCharacters[i % aiCharacters.length];
       
-      // Add AI player to game state
+      // Add AI player to game state only (not to lobby clients)
       const aiPlayer = this.gameState.addPlayer(aiId, aiNickname, aiCharacter);
       
-      // Mark as AI for future reference (could be used for AI logic)
+      // Mark as AI and initialize AI state
       aiPlayer.isAI = true;
+      this.initializeAIState(aiPlayer);
       
-      console.log(`[Server] Added AI player: ${aiNickname} (${aiCharacter})`);
+      console.log(`[Server] Added AI player: ${aiNickname} (${aiCharacter}) - Game-only`);
     }
+  }
+
+  /**
+   * Initialize AI-specific state for an AI player
+   */
+  initializeAIState(player) {
+    if (!player.isAI) return; // Safety check - only for AI players
+    
+    player.aiState = {
+      currentDirection: null,        // Current intended direction ('up', 'down', 'left', 'right', null)
+      decisionCooldown: 0,          // Time until next decision (seconds)
+      bombCooldown: 0,              // Time until can consider placing bomb (seconds)
+      targetTile: null,             // Optional target tile {row, col} or null
+      lastDecisionTime: 0           // When the last decision was made (for debugging)
+    };
+    
+    console.log(`[Server] AI state initialized for player ${player.id}:`, player.aiState);
+  }
+
+  /**
+   * Log all player states for verification (debugging)
+   */
+  logPlayerStates() {
+    console.log('\n=== PLAYER STATE VERIFICATION ===');
+    for (const [playerId, player] of this.gameState.players.entries()) {
+      const playerType = player.isAI ? 'AI' : 'HUMAN';
+      const hasAIState = player.aiState ? 'YES' : 'NO';
+      
+      console.log(`Player ${playerId} (${player.nickname}):`);
+      console.log(`  Type: ${playerType}`);
+      console.log(`  Has AI State: ${hasAIState}`);
+      
+      if (player.isAI && player.aiState) {
+        console.log(`  AI State:`, {
+          currentDirection: player.aiState.currentDirection,
+          decisionCooldown: player.aiState.decisionCooldown,
+          bombCooldown: player.aiState.bombCooldown,
+          targetTile: player.aiState.targetTile
+        });
+      }
+      console.log('');
+    }
+    console.log('=== END VERIFICATION ===\n');
   }
 
   /**
@@ -219,12 +266,15 @@ export class GameServer {
    * Broadcast lobby state
    */
   broadcastLobbyState() {
-    const players = Array.from(this.gameState.players.values()).map(p => ({
-      id: p.id,
-      nickname: p.nickname,
-      character: p.character,
-      ready: this.clients.get(p.id)?.ready || false,
-    }));
+    // Only show human players in lobby (filter out AI players)
+    const players = Array.from(this.gameState.players.values())
+      .filter(p => !p.isAI) // Only include human players
+      .map(p => ({
+        id: p.id,
+        nickname: p.nickname,
+        character: p.character,
+        ready: this.clients.get(p.id)?.ready || false,
+      }));
 
     const message = JSON.stringify({ type: 'lobbyState', payload: { players } });
 
