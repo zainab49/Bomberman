@@ -51,10 +51,14 @@ const GameScene = {
     
     // Add lives display
     this.livesDisplay = create("div", {
-      text: `Lives: ${this.getHumanPlayer().lives}`,
       classes: "lives-display",
       parent: root
     });
+    this.lastLives = null;
+    this.updateLivesDisplay(this.getHumanPlayer().lives);
+    this.fpsDisplay = create("div", { classes: "fps-display", text: "FPS: --", parent: root });
+    this.lastFpsSampleAt = performance.now();
+    this.frameCount = 0;
     
     const mapContainer = create("div", {
       classes: "map",
@@ -334,6 +338,7 @@ const GameScene = {
   },
 
   update(dt) {
+    this.updateFps();
     // Don't update game logic if game is over
     if (this.gameOver) {
       return;
@@ -429,8 +434,9 @@ const GameScene = {
   render() {
     // Update lives display
     const humanPlayer = this.getHumanPlayer();
-    if (humanPlayer) {
-      this.livesDisplay.textContent = `Lives: ${humanPlayer.lives}`;
+    if (humanPlayer && humanPlayer.lives !== this.lastLives) {
+      this.updateLivesDisplay(humanPlayer.lives);
+      this.lastLives = humanPlayer.lives;
     }
     
     // Render all players
@@ -517,6 +523,38 @@ const GameScene = {
     if (this.gameOver) {
       // Could add game over screen here
     }
+  },
+
+  updateFps() {
+    this.frameCount += 1;
+    const now = performance.now();
+    const elapsed = now - this.lastFpsSampleAt;
+    if (elapsed >= 500) {
+      const fps = Math.round((this.frameCount * 1000) / elapsed);
+      if (this.fpsDisplay) {
+        this.fpsDisplay.textContent = `FPS: ${fps}`;
+      }
+      this.frameCount = 0;
+      this.lastFpsSampleAt = now;
+    }
+  },
+
+  updateLivesDisplay(lives) {
+    this.livesDisplay.innerHTML = '';
+
+    const label = document.createElement('span');
+    label.className = 'lives-label';
+    label.textContent = 'Lives:';
+    this.livesDisplay.appendChild(label);
+
+    const hearts = document.createElement('span');
+    hearts.className = 'lives-hearts';
+    for (let i = 0; i < lives; i++) {
+      const heart = document.createElement('span');
+      heart.className = 'heart';
+      hearts.appendChild(heart);
+    }
+    this.livesDisplay.appendChild(hearts);
   }
 };
 

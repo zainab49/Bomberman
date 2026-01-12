@@ -24,12 +24,16 @@ const GameSceneMultiplayer = {
     this.pendingMove = null; // Track pending client-side move for local player
     this.lastChatSentAt = 0;
     this.lastChatSentMessage = '';
+    this.lastLives = null;
+    this.lastFpsSampleAt = performance.now();
+    this.frameCount = 0;
 
     const root = getRoot();
     clear(root);
 
     // Header/HUD
-    this.hud = create('div', { classes: 'lives-display', text: 'Lives: --', parent: root });
+    this.hud = create('div', { classes: 'lives-display', parent: root });
+    this.fpsDisplay = create('div', { classes: 'fps-display', text: 'FPS: --', parent: root });
 
     // Layout container
     this.layout = create('div', { classes: 'game-layout', parent: root });
@@ -99,7 +103,10 @@ const GameSceneMultiplayer = {
 
     // HUD lives for local player
     const me = state.players.find(p => p.id === this.localPlayerId);
-    if (me && this.hud) this.hud.textContent = `Lives: ${me.lives}`;
+    if (me && this.hud && me.lives !== this.lastLives) {
+      this.updateLivesDisplay(me.lives);
+      this.lastLives = me.lives;
+    }
 
     // Clear transient classes per tile (bomb/powerups/explosion frames) but keep fire animation if present
     for (let r = 0; r < ROWS; r++) {
@@ -178,6 +185,24 @@ const GameSceneMultiplayer = {
   onGameOver(payload) {
     this.gameOverMsg.textContent = `Winner: ${payload.winner}`;
     this.gameOverModal.style.display = 'flex';
+  },
+
+  updateLivesDisplay(lives) {
+    this.hud.innerHTML = '';
+
+    const label = document.createElement('span');
+    label.className = 'lives-label';
+    label.textContent = 'Lives:';
+    this.hud.appendChild(label);
+
+    const hearts = document.createElement('span');
+    hearts.className = 'lives-hearts';
+    for (let i = 0; i < lives; i++) {
+      const heart = document.createElement('span');
+      heart.className = 'heart';
+      hearts.appendChild(heart);
+    }
+    this.hud.appendChild(hearts);
   },
 
   createChatPanel(parent) {
@@ -264,6 +289,7 @@ const GameSceneMultiplayer = {
   },
 
   update(dt) {
+    this.updateFps();
     const isChatFocused = this.chatInput && document.activeElement === this.chatInput;
 
     // Send movement input to server (WASD controls)
@@ -350,6 +376,20 @@ const GameSceneMultiplayer = {
   },
   render() {
     // Visuals are updated in onGameState; we keep this for future effects.
+  },
+
+  updateFps() {
+    this.frameCount += 1;
+    const now = performance.now();
+    const elapsed = now - this.lastFpsSampleAt;
+    if (elapsed >= 500) {
+      const fps = Math.round((this.frameCount * 1000) / elapsed);
+      if (this.fpsDisplay) {
+        this.fpsDisplay.textContent = `FPS: ${fps}`;
+      }
+      this.frameCount = 0;
+      this.lastFpsSampleAt = now;
+    }
   },
 };
 
