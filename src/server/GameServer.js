@@ -67,6 +67,9 @@ export class GameServer {
       case 'setReady':
         this.setPlayerReady(playerId, payload.ready);
         break;
+      case 'chat':
+        this.handleChat(playerId, payload);
+        break;
       case 'move':
         if (!this.inLobby) this.gameState.movePlayer(playerId, payload.direction);
         break;
@@ -112,6 +115,7 @@ export class GameServer {
 
       // Broadcast updated lobby state
       this.broadcastLobbyState();
+      this.broadcastSystemMessage(`${nickname} joined the lobby.`);
     }
   }
 
@@ -247,6 +251,7 @@ export class GameServer {
    */
   handleDisconnection(playerId) {
     console.log(`[Server] Player ${playerId} disconnected`);
+    const nickname = this.clients.get(playerId)?.nickname || this.gameState.players.get(playerId)?.nickname;
     this.gameState.removePlayer(playerId);
     this.clients.delete(playerId);
 
@@ -262,6 +267,11 @@ export class GameServer {
     if (winner) {
       this.broadcastMessage('gameOver', { winner: winner.nickname });
       this.stopGame();
+    }
+
+    if (nickname) {
+      const location = this.inLobby ? 'lobby' : 'match';
+      this.broadcastSystemMessage(`${nickname} left the ${location}.`);
     }
   }
 
@@ -363,5 +373,40 @@ export class GameServer {
         client.ws.send(message);
       }
     }
+  }
+
+  /**
+   * Handle chat messages from clients
+   */
+  handleChat(playerId, payload) {
+    const rawMessage = typeof payload?.message === 'string' ? payload.message : '';
+    const message = rawMessage.trim().slice(0, 160);
+    if (!message) return;
+
+    const client = this.clients.get(playerId);
+    const nickname = client?.nickname
+      || this.gameState.players.get(playerId)?.nickname
+      || `Player ${playerId}`;
+
+    this.broadcastMessage('chat', {
+      playerId,
+      nickname,
+      message,
+      ts: Date.now(),
+    });
+  }
+
+  /**
+   * Broadcast a system chat line to all clients
+   */
+  broadcastSystemMessage(message) {
+    if (!message) return;
+    this.broadcastMessage('chat', {
+      playerId: null,
+      nickname: 'System',
+      message,
+      system: true,
+      ts: Date.now(),
+    });
   }
 }

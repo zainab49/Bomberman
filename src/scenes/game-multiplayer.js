@@ -22,6 +22,8 @@ const GameSceneMultiplayer = {
     this.displayPositions = new Map(); // id -> {rowPrecise, colPrecise}
     this.speedTilesPerSec = 3; // Same as original player.js
     this.pendingMove = null; // Track pending client-side move for local player
+    this.lastChatSentAt = 0;
+    this.lastChatSentMessage = '';
 
     const root = getRoot();
     clear(root);
@@ -29,8 +31,14 @@ const GameSceneMultiplayer = {
     // Header/HUD
     this.hud = create('div', { classes: 'lives-display', text: 'Lives: --', parent: root });
 
+    // Layout container
+    this.layout = create('div', { classes: 'game-layout', parent: root });
+
+    this.createChatPanel(this.layout);
+    this.bindChatEvents();
+
     // Map container
-    this.mapContainer = create('div', { classes: 'map', parent: root });
+    this.mapContainer = create('div', { classes: 'map', parent: this.layout });
 
     // Game Over modal
     this.gameOverModal = create('div', { classes: 'game-over-modal', styles: { display: 'none' }, parent: root });
@@ -46,6 +54,11 @@ const GameSceneMultiplayer = {
     });
     networkClient.on('gameOver', (payload) => {
       this.onGameOver(payload);
+    });
+    networkClient.on('chat', (payload) => {
+      const sender = payload?.nickname || 'Unknown';
+      const message = payload?.message || '';
+      this.addChatMessage(sender, message, payload?.system);
     });
   },
 
@@ -167,13 +180,99 @@ const GameSceneMultiplayer = {
     this.gameOverModal.style.display = 'flex';
   },
 
+  createChatPanel(parent) {
+    const chatPanel = create('div', {
+      classes: ['chat-panel', 'game-chat-panel', 'chat-panel-corner'],
+      parent,
+    });
+
+    const chatHeader = create('div', {
+      classes: 'chat-header',
+      parent: chatPanel,
+    });
+
+    create('h3', {
+      text: 'Match Chat',
+      classes: 'panel-title',
+      parent: chatHeader,
+    });
+
+    this.chatMessagesContainer = create('div', {
+      classes: 'chat-messages',
+      parent: chatPanel,
+    });
+
+    const inputArea = create('div', {
+      classes: 'chat-input-area',
+      parent: chatPanel,
+    });
+
+    this.chatInput = create('input', {
+      attributes: {
+        type: 'text',
+        placeholder: 'Type a message...',
+        maxlength: '160',
+      },
+      classes: 'chat-input',
+      parent: inputArea,
+    });
+  },
+
+  bindChatEvents() {
+    if (!this.chatInput) return;
+    this.chatInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.repeat) {
+        event.preventDefault();
+        const message = this.chatInput.value.trim();
+        if (!message) return;
+        this.sendChatMessage(message);
+        this.chatInput.value = '';
+      }
+    });
+  },
+
+  addChatMessage(sender, message, isSystem = false) {
+    if (!this.chatMessagesContainer || !message) return;
+    const msgDiv = create('div', {
+      classes: isSystem ? ['chat-message', 'system'] : 'chat-message',
+      parent: this.chatMessagesContainer,
+    });
+
+    create('span', {
+      text: `${sender}:`,
+      classes: 'sender',
+      parent: msgDiv,
+    });
+
+    create('span', {
+      text: message,
+      classes: 'text',
+      parent: msgDiv,
+    });
+
+    this.chatMessagesContainer.scrollTop = this.chatMessagesContainer.scrollHeight;
+  },
+
+  sendChatMessage(message) {
+    const now = Date.now();
+    if (message === this.lastChatSentMessage && (now - this.lastChatSentAt) < 400) {
+      return;
+    }
+    this.lastChatSentMessage = message;
+    this.lastChatSentAt = now;
+    networkClient.send('chat', { message });
+  },
+
   update(dt) {
+    const isChatFocused = this.chatInput && document.activeElement === this.chatInput;
+
     // Send movement input to server (WASD controls)
-    const dir = isKeyDown('w') ? 'up'
-      : isKeyDown('s') ? 'down'
-      : isKeyDown('a') ? 'left'
-      : isKeyDown('d') ? 'right'
-      : null;
+    const dir = isChatFocused ? null
+      : isKeyDown('w') ? 'up'
+        : isKeyDown('s') ? 'down'
+        : isKeyDown('a') ? 'left'
+        : isKeyDown('d') ? 'right'
+        : null;
 
     const now = performance.now();
     const shouldSend = dir && (dir !== this.lastInputs.dir || (now - this.lastMoveSentAt) > 80);
@@ -186,7 +285,7 @@ const GameSceneMultiplayer = {
       this.lastInputs.dir = null;
     }
 
-    const spaceDown = isKeyDown(' ');
+    const spaceDown = !isChatFocused && isKeyDown(' ');
     if (spaceDown && !this.lastInputs.space) {
       networkClient.send('placeBomb', {});
     }
@@ -194,11 +293,12 @@ const GameSceneMultiplayer = {
 
     // Client-side smooth movement: interpolate toward server positions using 3 tiles/sec speed
     // Track if any direction key is currently held
-    const currentDir = isKeyDown('w') ? 'up'
-      : isKeyDown('s') ? 'down'
-      : isKeyDown('a') ? 'left'
-      : isKeyDown('d') ? 'right'
-      : null;
+    const currentDir = isChatFocused ? null
+      : isKeyDown('w') ? 'up'
+        : isKeyDown('s') ? 'down'
+        : isKeyDown('a') ? 'left'
+        : isKeyDown('d') ? 'right'
+        : null;
 
     for (const [id, el] of this.playerSprites.entries()) {
       const target = this.serverPositions.get(id);

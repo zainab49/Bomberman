@@ -681,6 +681,21 @@ body::after {
   align-items: center;
 }
 
+.lobby-content--chat-left {
+  flex-direction: row;
+  align-items: flex-start;
+  max-width: 1100px;
+  justify-content: center;
+}
+
+.lobby-content--chat-left .chat-panel {
+  width: min(320px, 92vw);
+}
+
+.lobby-content--chat-left .lobby-main {
+  flex: 1;
+}
+
 /* Left Panel - Players & Status */
 .lobby-main {
   display: flex;
@@ -848,6 +863,15 @@ body::after {
   margin-left: 0.5rem;
 }
 
+.chat-message.system .sender {
+  color: var(--fae-gold);
+}
+
+.chat-message.system .text {
+  color: rgba(217, 242, 228, 0.8);
+  font-style: italic;
+}
+
 .chat-input-area {
   padding: 1rem;
   border-top: 2px solid rgba(155, 244, 193, 0.25);
@@ -871,6 +895,41 @@ body::after {
 
 .chat-input::placeholder {
   color: rgba(205, 233, 213, 0.5);
+}
+
+.chat-panel-corner {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  width: min(320px, 92vw);
+  max-height: min(320px, 50vh);
+  z-index: 20;
+}
+
+.chat-panel-corner .chat-messages {
+  max-height: 200px;
+}
+
+.chat-panel-corner.game-chat-panel {
+  width: min(320px, 92vw);
+  margin: 0;
+}
+
+.game-layout {
+  display: flex;
+  gap: 20px;
+  justify-content: center;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.game-chat-panel {
+  width: min(540px, 92vw);
+  margin: 12px auto 24px;
+}
+
+.game-chat-panel .chat-messages {
+  max-height: 220px;
 }
 
 /* Debug Button */
@@ -963,12 +1022,22 @@ body::after {
     gap: 1rem;
   }
 
+  .lobby-content--chat-left {
+    flex-direction: column;
+    align-items: center;
+  }
+
   .players-grid {
     grid-template-columns: 1fr;
   }
 
   .lobby-title {
     font-size: 2rem;
+  }
+
+  .game-layout {
+    flex-direction: column;
+    align-items: center;
   }
 }
 

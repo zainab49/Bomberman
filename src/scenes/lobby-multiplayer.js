@@ -8,6 +8,8 @@ const LobbyScene = {
   players: [],
   isReady: false,
   gameState: null,
+  lastChatSentAt: 0,
+  lastChatSentMessage: '',
 
   async init() {
     const root = getRoot();
@@ -58,6 +60,12 @@ const LobbyScene = {
       console.error('[Lobby] Server error:', payload.message);
       this.showError(payload.message);
     });
+
+    networkClient.on('chat', (payload) => {
+      const sender = payload?.nickname || 'Unknown';
+      const message = payload?.message || '';
+      this.addChatMessage(sender, message, payload?.system);
+    });
   },
 
   createUI() {
@@ -89,9 +97,12 @@ const LobbyScene = {
 
     // Main content
     const content = create('div', {
-      classes: 'lobby-content',
+      classes: ['lobby-content', 'lobby-content--chat-left'],
       parent: container,
     });
+
+    this.createChatPanel(content);
+    this.bindChatEvents();
 
     // Players panel
     const mainPanel = create('div', {
@@ -202,6 +213,89 @@ const LobbyScene = {
   goBack() {
     networkClient.disconnect();
     setScene(NicknameScene);
+  },
+
+  createChatPanel(parent) {
+    const chatPanel = create('div', {
+      classes: ['chat-panel', 'chat-panel-corner'],
+      parent,
+    });
+
+    const chatHeader = create('div', {
+      classes: 'chat-header',
+      parent: chatPanel,
+    });
+
+    create('h3', {
+      text: 'Lobby Chat',
+      classes: 'panel-title',
+      parent: chatHeader,
+    });
+
+    this.chatMessagesContainer = create('div', {
+      classes: 'chat-messages',
+      parent: chatPanel,
+    });
+
+    const inputArea = create('div', {
+      classes: 'chat-input-area',
+      parent: chatPanel,
+    });
+
+    this.chatInput = create('input', {
+      attributes: {
+        type: 'text',
+        placeholder: 'Type a message...',
+        maxlength: '160',
+      },
+      classes: 'chat-input',
+      parent: inputArea,
+    });
+  },
+
+  bindChatEvents() {
+    if (!this.chatInput) return;
+    this.chatInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.repeat) {
+        event.preventDefault();
+        const message = this.chatInput.value.trim();
+        if (!message) return;
+        this.sendChatMessage(message);
+        this.chatInput.value = '';
+      }
+    });
+  },
+
+  addChatMessage(sender, message, isSystem = false) {
+    if (!this.chatMessagesContainer || !message) return;
+    const msgDiv = create('div', {
+      classes: isSystem ? ['chat-message', 'system'] : 'chat-message',
+      parent: this.chatMessagesContainer,
+    });
+
+    create('span', {
+      text: `${sender}:`,
+      classes: 'sender',
+      parent: msgDiv,
+    });
+
+    create('span', {
+      text: message,
+      classes: 'text',
+      parent: msgDiv,
+    });
+
+    this.chatMessagesContainer.scrollTop = this.chatMessagesContainer.scrollHeight;
+  },
+
+  sendChatMessage(message) {
+    const now = Date.now();
+    if (message === this.lastChatSentMessage && (now - this.lastChatSentAt) < 400) {
+      return;
+    }
+    this.lastChatSentMessage = message;
+    this.lastChatSentAt = now;
+    networkClient.send('chat', { message });
   },
 
   showError(message) {
