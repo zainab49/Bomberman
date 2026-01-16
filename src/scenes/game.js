@@ -170,39 +170,44 @@ const GameScene = {
 
   // Create adapter object to make gameScene compatible with AIController
   createGameStateAdapter() {
+    const self = this;
     this.gameState = {
-      map: this.map,
-      bombs: this.bombs,
-      players: new Map(), // AIController expects players as a Map
-      explosions: this.explosions,
+      get map() { return self.map; },
+      get bombs() { return self.bombs; },
+      get powerups() { return self.powerups || []; }, // Ensure powerups is always an array
+      get players() { return this._players; },
+      set players(val) { this._players = val; },
+      _players: new Map(),
+      get explosions() { return self.explosions; },
       
       // Initialize players map with array-to-map conversion
       initPlayers: (playerArray) => {
-        this.gameState.players.clear();
+        this.gameState._players.clear();
         playerArray.forEach((player, index) => {
-          this.gameState.players.set(player.id || index, player);
+          this.gameState._players.set(player.id || index, player);
         });
       },
       
       // Check if bomb exists at position
       isBombAt: (row, col) => {
-        return this.bombs.some(bomb => bomb.row === row && bomb.col === col);
+        return self.bombs.some(bomb => bomb.row === row && bomb.col === col);
       },
       
       // Place bomb for AI player
       placeBomb: (playerId) => {
-        const player = Array.from(this.gameState.players.values()).find(p => p.id === playerId || (p.type === 'ai' && Array.from(this.gameState.players.values()).indexOf(p) === playerId));
+        const player = Array.from(this.gameState._players.values()).find(p => p.id === playerId || (p.type === 'ai' && Array.from(this.gameState._players.values()).indexOf(p) === playerId));
         
         if (!player) return false;
         
         const bomb = new Bomb(player.row, player.col);
-        this.bombs.push(bomb);
+        self.bombs.push(bomb);
         player.placeBomb();
         return true;
       }
     };
     
     // Populate the players map
+    this.gameState._players = new Map();
     this.gameState.initPlayers(this.players);
   },
 
@@ -210,11 +215,12 @@ const GameScene = {
   initializePlayers() {
     this.players = [];
     
-    // Define spawn positions (top-left, top-right, bottom-left, bottom-right)
+    // Define spawn positions for 3 players on an 11x13 map
+    // Valid spawn areas: corners that are kept empty
     const spawnPositions = [
       { row: 1, col: 1 },           // Human player - top-left
-      { row: 1, col: 12 },          // AI player 1 - top-right
-      { row: 12, col: 1 }           // AI player 2 - bottom-left
+      { row: 1, col: 11 },          // AI player 1 - top-right (col 11 to stay within 13 cols)
+      { row: 9, col: 1 }            // AI player 2 - bottom-left (row 9 to stay within 11 rows)
     ];
     
     // Create 1 human player
