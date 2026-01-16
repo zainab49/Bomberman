@@ -2,7 +2,10 @@ import { isKeyDown } from '../framework/input.js';
 import { isWalkable } from './map.js';
 
 export class Player {
-  constructor(row = 1, col = 1) {
+  constructor(row = 1, col = 1, type = 'human') {
+    // Player type
+    this.type = type; // 'human' or 'ai'
+    
     // Grid position (fractional for smooth movement)
     this.row = row;
     this.col = col;
@@ -26,6 +29,14 @@ export class Player {
     this.bombRange = 2;      // How far explosions reach
     this.bombCount = 0;      // Currently placed bombs
     this.speedBoosts = 0;    // Number of speed power-ups collected
+  }
+
+  isHuman() {
+    return this.type === 'human';
+  }
+
+  isAI() {
+    return this.type === 'ai';
   }
 
   update(dt, map, gameScene) {

@@ -1,10 +1,12 @@
 import { getRoot, clear, create } from '../framework/dom.js';
 import { setScene } from '../framework/state.js';
 import LobbyScene from './lobby-multiplayer.js';
+import LobbySceneSolo from './lobby.js';
 
-// Global variables to store nickname and character choice
+// Global variables to store nickname, character choice, and game mode
 let playerNickname = "";
 let playerCharacter = "mystic";
+let gameMode = "multiplayer"; // "multiplayer" or "solo"
 
 const NicknameScene = {
   init() {
@@ -134,10 +136,22 @@ const NicknameScene = {
       return button;
     });
 
+    // Button container for Join Lobby and Solo Mode
+    const buttonContainer = create("div", {
+      classes: "button-container",
+      parent: formContainer
+    });
+
     this.startButton = create("button", {
       text: "Join Lobby",
       classes: "start-button",
-      parent: formContainer
+      parent: buttonContainer
+    });
+
+    this.soloButton = create("button", {
+      text: "Solo Mode",
+      classes: "solo-button",
+      parent: buttonContainer
     });
 
     // Game features
@@ -173,14 +187,22 @@ const NicknameScene = {
   },
 
   bindEvents() {
-    // Start button click
+    // Start button click (Join Lobby)
     this.startButton.addEventListener('click', () => {
+      gameMode = "multiplayer";
+      this.handleStartGame();
+    });
+
+    // Solo button click
+    this.soloButton.addEventListener('click', () => {
+      gameMode = "solo";
       this.handleStartGame();
     });
 
     // Enter key on input
     this.nicknameInput.addEventListener('keypress', (e) => {
       if (e.key === 'Enter') {
+        gameMode = "multiplayer"; // Default to multiplayer on Enter key
         this.handleStartGame();
       }
     });
@@ -248,16 +270,23 @@ const NicknameScene = {
       return;
     }
 
-    // Disable button and show loading state
+    // Disable buttons and show loading state
     this.startButton.disabled = true;
+    this.soloButton.disabled = true;
     this.startButton.textContent = "Starting...";
+    this.soloButton.textContent = "Starting...";
     
     playerNickname = nickname;
     playerCharacter = this.selectedCharacterId;
     
+    console.log(`[Nickname] Starting ${gameMode} mode with nickname: ${nickname}, character: ${this.selectedCharacterId}`);
+    
+    // Route to appropriate scene based on game mode
+    const targetScene = gameMode === "solo" ? LobbySceneSolo : LobbyScene;
+    
     // Small delay for better UX
     setTimeout(() => {
-      setScene(LobbyScene);
+      setScene(targetScene);
     }, 500);
   },
 
@@ -271,4 +300,4 @@ const NicknameScene = {
 };
 
 export default NicknameScene;
-export { playerNickname, playerCharacter };
+export { playerNickname, playerCharacter, gameMode };

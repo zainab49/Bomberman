@@ -25,12 +25,14 @@ const PLAYER_CHARACTER_CLASSES = [
   'player-character-sky'
 ];
 
+const AI_CHARACTER_NAMES = ['frost', 'aero', 'chestnut', 'sage', 'ninja', 'ivy', 'violet', 'mint', 'goldie', 'mocha', 'aqua', 'fox', 'nova', 'sky'];
+
 const GameScene = {
   init() {
     this.map = createMap();
     
-    // AI Configuration
-    this.aiCount = 2; // Hardcoded for now - can be made configurable later
+    // AI Configuration (disabled for now)
+    // this.aiCount = 2;
     
     // Initialize players array
     this.players = [];
@@ -94,7 +96,7 @@ const GameScene = {
     this.playerSprites = [];
     for (let i = 0; i < this.players.length; i++) {
       const player = this.players[i];
-      const characterClass = player.isHuman() ? playerCharacter : playerCharacters[i % playerCharacters.length];
+      const characterClass = player.isHuman() ? playerCharacter : AI_CHARACTER_NAMES[i % AI_CHARACTER_NAMES.length];
       
       const sprite = create("div", {
         classes: [
@@ -166,22 +168,11 @@ const GameScene = {
   initializePlayers() {
     this.players = [];
     
-    // Define spawn positions for up to 4 players
-    const spawnPositions = [
-      { row: 1, col: 1 },     // Top-left (human player)
-      { row: 1, col: 13 },    // Top-right (AI 1)
-      { row: 11, col: 1 },    // Bottom-left (AI 2)
-      { row: 11, col: 13 }    // Bottom-right (AI 3)
-    ];
+    // Define spawn position for human player
+    const spawnPosition = { row: 1, col: 1 };
     
-    // Create 1 human player (always first)
-    this.players.push(new Player(spawnPositions[0].row, spawnPositions[0].col, 'human'));
-    
-    // Create AI players (max total of 4 players)
-    const totalPlayers = Math.min(1 + this.aiCount, 4);
-    for (let i = 1; i < totalPlayers; i++) {
-      this.players.push(new Player(spawnPositions[i].row, spawnPositions[i].col, 'ai'));
-    }
+    // Create 1 human player only (no AI for now)
+    this.players.push(new Player(spawnPosition.row, spawnPosition.col, 'human'));
   },
 
   getHumanPlayer() {
@@ -197,7 +188,8 @@ const GameScene = {
   },
 
   createExplosion(centerRow, centerCol) {
-    const explosionRange = this.player.bombRange; // Use player's bomb range
+    const humanPlayer = this.getHumanPlayer();
+    const explosionRange = humanPlayer ? humanPlayer.bombRange : 2; // Use player's bomb range or default to 2
     const directions = [
       { dr: -1, dc: 0 }, // up
       { dr: 1, dc: 0 },  // down
@@ -367,8 +359,8 @@ const GameScene = {
       const explosion = this.explosions[i];
       explosion.timer -= dt;
       if (explosion.timer <= 0) {
-        // Remove fire animation
-        explosion.tile.classList.remove('fire', 'fire-1', 'fire-2');
+        // Remove fire animation and any bomb-related classes
+        explosion.tile.classList.remove('fire', 'fire-1', 'fire-2', 'bomb', 'bomb-black', 'bomb-red', 'exploding', 'frame-1', 'frame-2');
         this.explosions.splice(i, 1);
       } else {
         // Animate fire frames (alternate between fire-1 and fire-2 images)
@@ -454,7 +446,7 @@ const GameScene = {
       const frameClass = `frame-${frameIndex}`;
       
       // Get character class for this player
-      const characterClass = player.isHuman() ? playerCharacter : playerCharacters[i % playerCharacters.length];
+      const characterClass = player.isHuman() ? playerCharacter : AI_CHARACTER_NAMES[i % AI_CHARACTER_NAMES.length];
       
       const playerClasses = [
         'player-sprite',
@@ -477,9 +469,13 @@ const GameScene = {
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         if (this.tileElements[r] && this.tileElements[r][c]) {
-          // Don't remove frame classes if tile has fire animation
-          if (!this.tileElements[r][c].classList.contains('fire')) {
-            this.tileElements[r][c].classList.remove('bomb', 'bomb-black', 'bomb-red', 'exploding', 'powerup-bomb', 'powerup-flame', 'powerup-speed', 'frame-1', 'frame-2', 'frame-3', 'frame-4');
+          const tile = this.tileElements[r][c];
+          // Always clear bomb-related classes
+          tile.classList.remove('bomb', 'bomb-black', 'bomb-red', 'exploding', 'powerup-bomb', 'powerup-flame', 'powerup-speed', 'frame-1', 'frame-2', 'frame-3', 'frame-4');
+          
+          // Only keep fire-related classes if tile is actively on fire
+          if (!tile.classList.contains('fire')) {
+            // Already cleared above, so nothing more needed
           }
         }
       }
@@ -489,18 +485,21 @@ const GameScene = {
     for (let bomb of this.bombs) {
       const { row: bombRow, col: bombCol } = bomb.getPosition();
       if (this.tileElements[bombRow] && this.tileElements[bombRow][bombCol]) {
-        const elapsed = 3 - bomb.timer; // Assuming default timer is 3
-        if (elapsed < 2.5) {
-          // Countdown phase: alternate between bomb-black and bomb-red every 0.5 seconds
-          const cycleTime = elapsed % 1.0; // 0-1 second cycle
-          const bombColor = cycleTime < 0.5 ? 'bomb-black' : 'bomb-red';
-          this.tileElements[bombRow][bombCol].classList.add('bomb', bombColor);
-        } else {
-          // Explosion phase: show explosion frames in last 0.5 seconds
-          const explodeProgress = (elapsed - 2.5) / 0.5;
-          const frameIndex = explodeProgress < 0.5 ? 1 : 2;
-          const frameClass = `frame-${frameIndex}`;
-          this.tileElements[bombRow][bombCol].classList.add('bomb', 'exploding', frameClass);
+        // Don't render expired bombs (they should have been removed in update)
+        if (bomb.timer > 0) {
+          const elapsed = 3 - bomb.timer; // Assuming default timer is 3
+          if (elapsed < 2.5) {
+            // Countdown phase: alternate between bomb-black and bomb-red every 0.5 seconds
+            const cycleTime = elapsed % 1.0; // 0-1 second cycle
+            const bombColor = cycleTime < 0.5 ? 'bomb-black' : 'bomb-red';
+            this.tileElements[bombRow][bombCol].classList.add('bomb', bombColor);
+          } else if (elapsed < 3) {
+            // Explosion phase: show explosion frames in last 0.5 seconds (only before it actually expires)
+            const explodeProgress = (elapsed - 2.5) / 0.5;
+            const frameIndex = explodeProgress < 0.5 ? 1 : 2;
+            const frameClass = `frame-${frameIndex}`;
+            this.tileElements[bombRow][bombCol].classList.add('bomb', 'exploding', frameClass);
+          }
         }
       }
     }
@@ -515,14 +514,8 @@ const GameScene = {
     
     // Player overlay handled above
     
-    // Update tracked position
-    this.playerRow = row;
-    this.playerCol = col;
-    
-    // Display game over message if needed
-    if (this.gameOver) {
-      // Could add game over screen here
-    }
+    // Update FPS counter
+    this.updateFps();
   },
 
   updateFps() {

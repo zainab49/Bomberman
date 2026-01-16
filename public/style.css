@@ -593,7 +593,7 @@ body::after {
 }
 
 .start-button {
-  width: 100%;
+  width: 48%;
   padding: 1.2rem 2rem;
   font-size: 1.3rem;
   font-weight: bold;
@@ -624,6 +624,53 @@ body::after {
 }
 
 .start-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow:
+    4px 4px 0px #ff6b35,
+    8px 8px 0px #000;
+}
+
+.button-container {
+  display: flex;
+  gap: 1rem;
+  width: 100%;
+  justify-content: space-between;
+}
+
+.solo-button {
+  width: 48%;
+  padding: 1.2rem 2rem;
+  font-size: 1.3rem;
+  font-weight: bold;
+  color: var(--ink);
+  background: linear-gradient(135deg, #fff4b3, #ffffff);
+  border: 3px solid var(--ink);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
+  box-shadow:
+    4px 4px 0px #f0a000,
+    8px 8px 0px var(--ink);
+}
+
+.solo-button:hover {
+  background: linear-gradient(135deg, #ffde99, #ffffff);
+  transform: translate(2px, 2px);
+  box-shadow:
+    2px 2px 0px #f0a000,
+    4px 4px 0px var(--ink);
+}
+
+.solo-button:active {
+  transform: translate(4px, 4px);
+  box-shadow: none;
+}
+
+.solo-button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
   transform: none;
@@ -1174,4 +1221,65 @@ body::after {
   background-size: 45px 45px;
   background-repeat: no-repeat;
   background-position: center center;
+}
+/* Solo Lobby Styles */
+.solo-info-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 2rem;
+  background: rgba(31, 63, 43, 0.5);
+  border: 3px solid var(--forest-glade);
+  border-radius: 10px;
+}
+
+.solo-player-info,
+.solo-difficulty-info {
+  font-size: 1.2rem;
+  color: var(--fae-bloom);
+  font-weight: bold;
+  padding: 0.5rem 1rem;
+  background: rgba(0, 0, 0, 0.3);
+  border-left: 4px solid var(--fae-bloom);
+}
+
+.start-game-button {
+  width: 100%;
+  padding: 1.2rem 2rem;
+  font-size: 1.3rem;
+  font-weight: bold;
+  color: var(--ink);
+  background: linear-gradient(135deg, #90ee90, #ffffff);
+  border: 3px solid var(--ink);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
+  box-shadow:
+    4px 4px 0px #4da84d,
+    8px 8px 0px var(--ink);
+}
+
+.start-game-button:hover {
+  background: linear-gradient(135deg, #a8f0a8, #ffffff);
+  transform: translate(2px, 2px);
+  box-shadow:
+    2px 2px 0px #4da84d,
+    4px 4px 0px var(--ink);
+}
+
+.start-game-button:active {
+  transform: translate(4px, 4px);
+  box-shadow: none;
+}
+
+.start-game-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow:
+    4px 4px 0px #ff6b35,
+    8px 8px 0px #000;
 }
