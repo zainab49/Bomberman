@@ -3,6 +3,9 @@ import { isWalkable } from './map.js';
 
 export class Player {
   constructor(row = 1, col = 1, type = 'human') {
+    // Player ID (for map compatibility with AIController)
+    this.id = Math.random().toString(36).substr(2, 9);
+    
     // Player type
     this.type = type; // 'human' or 'ai'
     
@@ -29,6 +32,9 @@ export class Player {
     this.bombRange = 2;      // How far explosions reach
     this.bombCount = 0;      // Currently placed bombs
     this.speedBoosts = 0;    // Number of speed power-ups collected
+    
+    // AI state (initialized by AIController)
+    this.aiState = null;
   }
 
   isHuman() {
@@ -57,22 +63,42 @@ export class Player {
 
     // Movement input and target selection (one direction only)
     if (!this.targetRow && !this.targetCol) {
-      if (isKeyDown('w')) {
-        newRow--;
+      if (this.isHuman()) {
+        // Human player: keyboard input
+        if (isKeyDown('w')) {
+          newRow--;
+          attemptedMove = true;
+          this.lastMoveDir = 'up';
+        } else if (isKeyDown('s')) {
+          newRow++;
+          attemptedMove = true;
+          this.lastMoveDir = 'down';
+        } else if (isKeyDown('a')) {
+          newCol--;
+          attemptedMove = true;
+          this.lastMoveDir = 'left';
+        } else if (isKeyDown('d')) {
+          newCol++;
+          attemptedMove = true;
+          this.lastMoveDir = 'right';
+        }
+      } else if (this.isAI() && this.aiState && this.aiState.currentDirection) {
+        // AI player: use AI controller decision
+        const direction = this.aiState.currentDirection;
+        if (direction === 'up') {
+          newRow--;
+          this.lastMoveDir = 'up';
+        } else if (direction === 'down') {
+          newRow++;
+          this.lastMoveDir = 'down';
+        } else if (direction === 'left') {
+          newCol--;
+          this.lastMoveDir = 'left';
+        } else if (direction === 'right') {
+          newCol++;
+          this.lastMoveDir = 'right';
+        }
         attemptedMove = true;
-        this.lastMoveDir = 'up';
-      } else if (isKeyDown('s')) {
-        newRow++;
-        attemptedMove = true;
-        this.lastMoveDir = 'down';
-      } else if (isKeyDown('a')) {
-        newCol--;
-        attemptedMove = true;
-        this.lastMoveDir = 'left';
-      } else if (isKeyDown('d')) {
-        newCol++;
-        attemptedMove = true;
-        this.lastMoveDir = 'right';
       }
 
       if (attemptedMove) {

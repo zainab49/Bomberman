@@ -3,6 +3,7 @@ import { createMap, TILE_WALL, TILE_EMPTY, TILE_BLOCK, ROWS, COLS } from '../gam
 import { Player } from '../game/player.js';
 import { Bomb } from '../game/bomb.js';
 import { createRandomPowerup, POWERUP_BOMB, POWERUP_FLAME, POWERUP_SPEED } from '../game/powerup.js';
+import { AIController } from '../server/AIController.js';
 import { isKeyDown } from '../framework/input.js';
 import { setScene } from '../framework/state.js';
 import NicknameScene, { playerCharacter } from './nickname.js';
@@ -31,9 +32,6 @@ const GameScene = {
   init() {
     this.map = createMap();
     
-    // AI Configuration (disabled for now)
-    // this.aiCount = 2;
-    
     // Initialize players array
     this.players = [];
     this.initializePlayers();
@@ -45,6 +43,12 @@ const GameScene = {
     this.gameOver = false;
     this.animationTime = 0;
     this.frameDuration = 0.15; // 0.15 seconds per frame
+    
+    // Create gameState adapter for compatibility with friend's AIController
+    this.createGameStateAdapter();
+    
+    // Initialize AI Controller with the adapted gameState
+    this.aiController = new AIController(this.gameState);
     
     const root = getRoot();
     clear(root);
@@ -164,15 +168,76 @@ const GameScene = {
     });
   },
 
+  // Create adapter object to make gameScene compatible with AIController
+  createGameStateAdapter() {
+    this.gameState = {
+      map: this.map,
+      bombs: this.bombs,
+      players: new Map(), // AIController expects players as a Map
+      explosions: this.explosions,
+      
+      // Initialize players map with array-to-map conversion
+      initPlayers: (playerArray) => {
+        this.gameState.players.clear();
+        playerArray.forEach((player, index) => {
+          this.gameState.players.set(player.id || index, player);
+        });
+      },
+      
+      // Check if bomb exists at position
+      isBombAt: (row, col) => {
+        return this.bombs.some(bomb => bomb.row === row && bomb.col === col);
+      },
+      
+      // Place bomb for AI player
+      placeBomb: (playerId) => {
+        const player = Array.from(this.gameState.players.values()).find(p => p.id === playerId || (p.type === 'ai' && Array.from(this.gameState.players.values()).indexOf(p) === playerId));
+        
+        if (!player) return false;
+        
+        const bomb = new Bomb(player.row, player.col);
+        this.bombs.push(bomb);
+        player.placeBomb();
+        return true;
+      }
+    };
+    
+    // Populate the players map
+    this.gameState.initPlayers(this.players);
+  },
+
   // Player management methods
   initializePlayers() {
     this.players = [];
     
-    // Define spawn position for human player
-    const spawnPosition = { row: 1, col: 1 };
+    // Define spawn positions (top-left, top-right, bottom-left, bottom-right)
+    const spawnPositions = [
+      { row: 1, col: 1 },           // Human player - top-left
+      { row: 1, col: 12 },          // AI player 1 - top-right
+      { row: 12, col: 1 }           // AI player 2 - bottom-left
+    ];
     
-    // Create 1 human player only (no AI for now)
-    this.players.push(new Player(spawnPosition.row, spawnPosition.col, 'human'));
+    // Create 1 human player
+    this.players.push(new Player(spawnPositions[0].row, spawnPositions[0].col, 'human'));
+    
+    // Create 2 AI players with initialized aiState
+    const aiPlayer1 = new Player(spawnPositions[1].row, spawnPositions[1].col, 'ai');
+    aiPlayer1.aiState = {
+      decisionCooldown: 0,
+      bombCooldown: 0,
+      currentDirection: null,
+      lastDecisionTime: Date.now()
+    };
+    this.players.push(aiPlayer1);
+    
+    const aiPlayer2 = new Player(spawnPositions[2].row, spawnPositions[2].col, 'ai');
+    aiPlayer2.aiState = {
+      decisionCooldown: 0,
+      bombCooldown: 0,
+      currentDirection: null,
+      lastDecisionTime: Date.now()
+    };
+    this.players.push(aiPlayer2);
   },
 
   getHumanPlayer() {
@@ -340,6 +405,9 @@ const GameScene = {
     for (let player of this.players) {
       player.update(dt, this.map, this);
     }
+    
+    // Update AI players behavior
+    this.aiController.updateAllAI(dt);
     
     // Update animation time based on human player's movement state
     const humanPlayer = this.getHumanPlayer();
