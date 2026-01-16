@@ -67,6 +67,9 @@ export class GameServer {
       case 'setReady':
         this.setPlayerReady(playerId, payload.ready);
         break;
+      case 'startGame':
+        this.startGame();
+        break;
       case 'chat':
         this.handleChat(playerId, payload);
         break;
@@ -129,8 +132,7 @@ export class GameServer {
       console.log(`[Server] Player ${playerId} ready: ${ready}`);
       this.broadcastLobbyState();
 
-      // Check if game should start
-      this.checkGameStart();
+      // Game start is now controlled by client's lobby timer, not by ready status
     }
   }
 

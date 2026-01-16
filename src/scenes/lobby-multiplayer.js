@@ -10,6 +10,13 @@ const LobbyScene = {
   gameState: null,
   lastChatSentAt: 0,
   lastChatSentMessage: '',
+  
+  // Timer state
+  lobbyStartTime: 0,        // When players first entered lobby
+  waitingPhase: true,       // True = waiting for players (0-20s), False = ready phase
+  waitingTimeRemaining: 20, // Countdown timer for waiting phase
+  readyTimeRemaining: 10,   // Countdown timer for ready phase
+  showReadyButton: false,   // Whether to show ready button
 
   async init() {
     const root = getRoot();
@@ -51,9 +58,10 @@ const LobbyScene = {
       this.updatePlayersDisplay();
     });
 
+    // Note: We ignore 'gameStart' from server - lobby timer controls when game starts
     networkClient.on('gameStart', (payload) => {
-      console.log('[Lobby] Game starting!');
-      this.startGame();
+      console.log('[Lobby] Server sent gameStart, but lobby timer is in control');
+      // Don't start game here - let the lobby timer logic handle it
     });
 
     networkClient.on('error', (payload) => {
@@ -89,7 +97,14 @@ const LobbyScene = {
       parent: header,
     });
 
-    create('p', {
+    // Player counter
+    this.playerCounterDisplay = create('div', {
+      text: 'Players: 0/4',
+      classes: 'player-counter',
+      parent: header,
+    });
+
+    this.statusDisplay = create('p', {
       text: 'Waiting for players...',
       classes: 'lobby-subtitle',
       parent: header,
@@ -127,8 +142,8 @@ const LobbyScene = {
       parent: mainPanel,
     });
 
-    create('h2', {
-      text: 'Ready?',
+    this.statusPanel = create('h2', {
+      text: 'Waiting for players...',
       classes: 'panel-title',
       parent: controlsPanel,
     });
@@ -140,6 +155,7 @@ const LobbyScene = {
       events: {
         click: () => this.toggleReady(),
       },
+      styles: { display: 'none' }, // Hidden during waiting phase
     });
 
     this.backButton = create('button', {
@@ -198,6 +214,43 @@ const LobbyScene = {
         this.readyButton.classList.remove('ready');
       }
     }
+
+    // Update player counter
+    if (this.playerCounterDisplay) {
+      this.playerCounterDisplay.textContent = `Players: ${this.players.length}/4`;
+    }
+
+    // Update status based on phase
+    this.updateLobbyStatus();
+  },
+
+  updateLobbyStatus() {
+    if (!this.statusPanel) return;
+
+    const playerCount = this.players.length;
+
+    if (this.waitingPhase) {
+      // Waiting for players phase (0-20 seconds)
+      const secondsRemaining = Math.ceil(this.waitingTimeRemaining);
+      this.statusPanel.textContent = `⏳ Waiting for players... ${secondsRemaining}s`;
+      this.readyButton.style.display = 'none';
+      this.playerCounterDisplay.textContent = `Players: ${playerCount}/4`;
+    } else {
+      // Ready phase (players click ready, 10-second countdown)
+      const secondsRemaining = Math.ceil(this.readyTimeRemaining);
+      const readyCount = this.players.filter(p => p.ready).length;
+      
+      this.statusPanel.textContent = `🎮 Ready Phase - ${readyCount}/${playerCount} ready (${secondsRemaining}s)`;
+      this.readyButton.style.display = 'block';
+      
+      if (this.isReady) {
+        this.readyButton.textContent = '✅ Ready (click to unready)';
+        this.readyButton.classList.add('ready');
+      } else {
+        this.readyButton.textContent = '⏱️ I am Ready';
+        this.readyButton.classList.remove('ready');
+      }
+    }
   },
 
   toggleReady() {
@@ -207,6 +260,10 @@ const LobbyScene = {
   },
 
   startGame() {
+    console.log('[Lobby] Client-side timer triggered game start, notifying server...');
+    // Tell server to start the game
+    networkClient.send('startGame', {});
+    // Transition to game scene
     setScene(GameSceneMultiplayer);
   },
 
@@ -306,7 +363,63 @@ const LobbyScene = {
   },
 
   update(dt) {
-    // Could add lobby countdown or other updates here
+    const playerCount = this.players.length;
+
+    if (playerCount < 2) {
+      // Not enough players yet
+      return;
+    }
+
+    if (this.waitingPhase) {
+      // PHASE 1: Waiting for more players (0-20 seconds)
+      this.waitingTimeRemaining -= dt;
+      
+      // If 4 players join before 20s, move to ready phase immediately
+      if (playerCount === 4) {
+        console.log('[Lobby] 4 players joined - entering ready phase');
+        this.enterReadyPhase();
+        return;
+      }
+
+      // If 20 seconds pass, move to ready phase
+      if (this.waitingTimeRemaining <= 0) {
+        console.log('[Lobby] 20 second wait complete - entering ready phase');
+        this.enterReadyPhase();
+        return;
+      }
+
+      this.updateLobbyStatus();
+    } else {
+      // PHASE 2: Ready phase (players click ready, 10-second countdown)
+      this.readyTimeRemaining -= dt;
+
+      const allReady = this.players.every(p => p.ready);
+
+      // Game starts if all are ready OR timer ends
+      if (allReady || this.readyTimeRemaining <= 0) {
+        console.log('[Lobby] Starting game - all ready or timer ended');
+        this.startGame();
+        return;
+      }
+
+      this.updateLobbyStatus();
+    }
+  },
+
+  enterReadyPhase() {
+    this.waitingPhase = false;
+    this.readyTimeRemaining = 10;
+    this.showReadyButton = true;
+    console.log('[Lobby] Entered ready phase - showing ready button');
+    this.updateLobbyStatus();
+  },
+
+  startCountdown() {
+    if (!this.isCountingDown) {
+      this.isCountingDown = true;
+      this.countdownTime = 10;
+      console.log('[Lobby] Starting 10-second countdown');
+    }
   },
 
   render() {
