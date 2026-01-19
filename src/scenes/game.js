@@ -43,6 +43,7 @@ const GameScene = {
     this.gameOver = false;
     this.animationTime = 0;
     this.frameDuration = 0.15; // 0.15 seconds per frame
+    this.isPaused = false;
     
     // Create gameState adapter for compatibility with friend's AIController
     this.createGameStateAdapter();
@@ -65,6 +66,7 @@ const GameScene = {
     this.fpsDisplay = create("div", { classes: "fps-display", text: "FPS: --", parent: root });
     this.lastFpsSampleAt = performance.now();
     this.frameCount = 0;
+    this.createGameMenu(root);
     
     const mapContainer = create("div", {
       classes: "map",
@@ -151,7 +153,7 @@ const GameScene = {
       parent: buttonContainer,
       events: {
         click: () => {
-          this.restartGame();
+          this.resetGame();
         }
       }
     });
@@ -355,55 +357,58 @@ const GameScene = {
     this.gameOverModal.style.display = "flex";
   },
   
-  restartGame() {
-    // Reset game state
-    this.gameOver = false;
-    this.bombs = [];
-    
-    // Reset player
-    this.player = new Player(1, 1);
-    this.playerRow = 1;
-    this.playerCol = 1;
-    
-    // Regenerate map
-    this.map = createMap();
-    
-    // Clear and rebuild tile elements
-    for (let row = 0; row < ROWS; row++) {
-      for (let col = 0; col < COLS; col++) {
-        const tile = this.tileElements[row][col];
-        const tileType = this.map[row][col];
-        
-        // Remove all classes
-        tile.className = 'tile';
-        
-        // Add appropriate class based on tile type
-        if (tileType === TILE_WALL) {
-          tile.classList.add('wall');
-        } else if (tileType === TILE_BLOCK) {
-          tile.classList.add('block');
-        } else {
-          tile.classList.add('empty');
-        }
-      }
-    }
-    
-    // Add player to starting position
-    this.tileElements[this.playerRow][this.playerCol].classList.add(
-      'player',
-      `player-character-${playerCharacter}`,
-      'player-dir-down',
-      'frame-1'
-    );
-    
-    // Hide game over modal
-    this.gameOverModal.style.display = "none";
+  createGameMenu(parent) {
+    this.menu = create('div', { classes: 'game-menu', parent });
+    this.startButton = create('button', {
+      text: 'Start',
+      classes: 'game-menu-button',
+      parent: this.menu,
+      events: { click: () => this.setPaused(false) },
+    });
+    this.pauseButton = create('button', {
+      text: 'Pause',
+      classes: 'game-menu-button',
+      parent: this.menu,
+      events: { click: () => this.setPaused(true) },
+    });
+    this.resetButton = create('button', {
+      text: 'Reset',
+      classes: 'game-menu-button',
+      parent: this.menu,
+      events: { click: () => this.resetGame() },
+    });
+    this.exitButton = create('button', {
+      text: 'Exit',
+      classes: 'game-menu-button',
+      parent: this.menu,
+      events: { click: () => this.exitGame() },
+    });
+    this.updateMenuState();
+  },
+
+  setPaused(shouldPause) {
+    if (this.isPaused === shouldPause) return;
+    this.isPaused = shouldPause;
+    this.updateMenuState();
+  },
+
+  updateMenuState() {
+    if (this.startButton) this.startButton.disabled = !this.isPaused;
+    if (this.pauseButton) this.pauseButton.disabled = this.isPaused;
+  },
+
+  resetGame() {
+    setScene(GameScene);
+  },
+
+  exitGame() {
+    setScene(NicknameScene);
   },
 
   update(dt) {
     this.updateFps();
     // Don't update game logic if game is over
-    if (this.gameOver) {
+    if (this.gameOver || this.isPaused) {
       return;
     }
     

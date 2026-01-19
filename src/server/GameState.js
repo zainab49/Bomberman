@@ -13,6 +13,7 @@ export class GameState {
     this.powerups = []; // { row, col, type }
     this.gameRunning = false;
     this.gameOverPlayer = null; // playerId of last remaining player
+    this.resetNonce = 0;
     
     // Clear safe zones around all spawn points
     this.clearAllSpawnSafeZones();
@@ -428,6 +429,7 @@ export class GameState {
    */
   getState() {
     return {
+      resetNonce: this.resetNonce,
       players: Array.from(this.players.values()).map(p => ({
         id: p.id,
         nickname: p.nickname,

@@ -16,6 +16,8 @@ export class GameServer {
     this.isRunning = false;
     this.inLobby = true;
     this.MIN_PLAYERS_TO_START = 1; // Allow single player with AI
+    this.hostId = null;
+    this.resetNonce = 0;
   }
 
   /**
@@ -70,6 +72,9 @@ export class GameServer {
       case 'startGame':
         this.startGame();
         break;
+      case 'resetGame':
+        this.resetGame(playerId);
+        break;
       case 'chat':
         this.handleChat(playerId, payload);
         break;
@@ -105,6 +110,11 @@ export class GameServer {
       client.nickname = nickname;
       client.character = character;
       client.ready = false;
+    }
+
+    if (this.hostId === null) {
+      this.hostId = playerId;
+      this.broadcastHost();
     }
 
     const ws = this.clients.get(playerId)?.ws;
@@ -166,6 +176,7 @@ export class GameServer {
     
     this.inLobby = false;
     this.isRunning = true;
+    this.gameState.resetNonce = this.resetNonce;
     console.log(`[Server] Game started with ${this.gameState.players.size} players`);
     this.broadcastMessage('gameStart', {});
     this.gameLoop();
@@ -256,6 +267,7 @@ export class GameServer {
     const nickname = this.clients.get(playerId)?.nickname || this.gameState.players.get(playerId)?.nickname;
     this.gameState.removePlayer(playerId);
     this.clients.delete(playerId);
+    this.refreshHost();
 
     // Broadcast updated state
     if (this.inLobby) {
@@ -291,7 +303,7 @@ export class GameServer {
         ready: this.clients.get(p.id)?.ready || false,
       }));
 
-    const message = JSON.stringify({ type: 'lobbyState', payload: { players } });
+    const message = JSON.stringify({ type: 'lobbyState', payload: { players, hostId: this.hostId } });
 
     for (const [, client] of this.clients) {
       if (client.ws && client.ws.readyState === 1) {
@@ -354,7 +366,10 @@ export class GameServer {
    * Broadcast full game state to all clients
    */
   broadcastGameState() {
-    const state = this.gameState.getState();
+    const state = {
+      ...this.gameState.getState(),
+      hostId: this.hostId,
+    };
     const message = JSON.stringify({ type: 'gameState', payload: state });
 
     for (const [, client] of this.clients) {
@@ -374,6 +389,65 @@ export class GameServer {
       if (client.ws && client.ws.readyState === 1) { // OPEN
         client.ws.send(message);
       }
+    }
+  }
+
+  sendToPlayer(playerId, type, payload) {
+    const client = this.clients.get(playerId);
+    if (client?.ws && client.ws.readyState === 1) {
+      client.ws.send(JSON.stringify({ type, payload }));
+    }
+  }
+
+  broadcastHost() {
+    this.broadcastMessage('hostChanged', { hostId: this.hostId });
+  }
+
+  refreshHost() {
+    if (this.hostId !== null && this.clients.has(this.hostId)) {
+      return;
+    }
+    if (this.clients.size === 0) {
+      this.hostId = null;
+      return;
+    }
+    this.hostId = this.clients.keys().next().value;
+    this.broadcastHost();
+  }
+
+  resetGame(requesterId) {
+    if (requesterId !== this.hostId) {
+      this.sendToPlayer(requesterId, 'error', { message: 'Only the host can reset the game.' });
+      return;
+    }
+
+    const players = Array.from(this.clients.entries()).map(([id, client]) => ({
+      id,
+      nickname: client.nickname,
+      character: client.character,
+    }));
+
+    this.resetNonce += 1;
+    this.gameState = new GameState();
+    this.gameState.resetNonce = this.resetNonce;
+    this.aiController = new AIController(this.gameState);
+
+    for (const player of players) {
+      if (player.nickname && player.character) {
+        this.gameState.addPlayer(player.id, player.nickname, player.character);
+      }
+    }
+
+    this.addAIPlayers();
+    this.inLobby = false;
+    const wasRunning = this.isRunning;
+    this.isRunning = true;
+
+    this.broadcastSystemMessage('Host reset the game.');
+    this.broadcastGameState();
+
+    if (!wasRunning) {
+      this.gameLoop();
     }
   }
 

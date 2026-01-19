@@ -1009,6 +1009,61 @@ body::after {
   flex-wrap: wrap;
 }
 
+.game-menu {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: rgba(15, 36, 24, 0.9);
+  border: 3px solid rgba(245, 220, 255, 0.5);
+  box-shadow:
+    0 0 18px rgba(155, 244, 193, 0.25),
+    inset 0 0 12px rgba(245, 220, 255, 0.12);
+}
+
+.game-menu-button {
+  padding: 0.6rem 1.2rem;
+  font-size: 0.95rem;
+  font-weight: bold;
+  color: var(--ink);
+  background: linear-gradient(135deg, var(--fae-bloom), #ffffff);
+  border: 2px solid var(--ink);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
+  box-shadow:
+    3px 3px 0px var(--forest-glade),
+    6px 6px 0px var(--ink);
+}
+
+.game-menu-button:hover {
+  background: linear-gradient(135deg, #ffe9ff, #ffffff);
+  transform: translate(2px, 2px);
+  box-shadow:
+    2px 2px 0px var(--forest-glade),
+    4px 4px 0px var(--ink);
+}
+
+.game-menu-button:active {
+  transform: translate(4px, 4px);
+  box-shadow: none;
+}
+
+.game-menu-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow:
+    3px 3px 0px rgba(15, 36, 24, 0.5),
+    6px 6px 0px rgba(11, 15, 13, 0.5);
+}
+
 .game-chat-panel {
   width: min(540px, 92vw);
   margin: 12px auto 24px;

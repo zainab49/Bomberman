@@ -27,6 +27,9 @@ const GameSceneMultiplayer = {
     this.lastLives = null;
     this.lastFpsSampleAt = performance.now();
     this.frameCount = 0;
+    this.isPaused = false;
+    this.hostId = null;
+    this.lastResetNonce = null;
 
     const root = getRoot();
     clear(root);
@@ -34,6 +37,7 @@ const GameSceneMultiplayer = {
     // Header/HUD
     this.hud = create('div', { classes: 'lives-display', parent: root });
     this.fpsDisplay = create('div', { classes: 'fps-display', text: 'FPS: --', parent: root });
+    this.createGameMenu(root);
 
     // Layout container
     this.layout = create('div', { classes: 'game-layout', parent: root });
@@ -63,6 +67,12 @@ const GameSceneMultiplayer = {
       const sender = payload?.nickname || 'Unknown';
       const message = payload?.message || '';
       this.addChatMessage(sender, message, payload?.system);
+    });
+    networkClient.on('hostChanged', (payload) => {
+      if (payload && typeof payload.hostId === 'number') {
+        this.hostId = payload.hostId;
+        this.updateMenuState();
+      }
     });
   },
 
@@ -97,6 +107,13 @@ const GameSceneMultiplayer = {
   },
 
   onGameState(state) {
+    if (typeof state?.hostId === 'number') {
+      this.hostId = state.hostId;
+      this.updateMenuState();
+    }
+    if (typeof state?.resetNonce === 'number' && state.resetNonce !== this.lastResetNonce) {
+      this.resetForState(state);
+    }
     this.lastState = state;
     this.buildMapIfNeeded(state.map);
     this.updateMapBlocks(state.map); // Update blocks in case any were destroyed
@@ -185,6 +202,83 @@ const GameSceneMultiplayer = {
   onGameOver(payload) {
     this.gameOverMsg.textContent = `Winner: ${payload.winner}`;
     this.gameOverModal.style.display = 'flex';
+  },
+
+  createGameMenu(parent) {
+    this.menu = create('div', { classes: 'game-menu', parent });
+    this.startButton = create('button', {
+      text: 'Start',
+      classes: 'game-menu-button',
+      parent: this.menu,
+      events: { click: () => this.setPaused(false) },
+    });
+    this.pauseButton = create('button', {
+      text: 'Pause',
+      classes: 'game-menu-button',
+      parent: this.menu,
+      events: { click: () => this.setPaused(true) },
+    });
+    this.resetButton = create('button', {
+      text: 'Reset',
+      classes: 'game-menu-button',
+      parent: this.menu,
+      events: { click: () => this.resetGame() },
+    });
+    this.exitButton = create('button', {
+      text: 'Exit',
+      classes: 'game-menu-button',
+      parent: this.menu,
+      events: { click: () => this.exitGame() },
+    });
+    this.updateMenuState();
+  },
+
+  setPaused(shouldPause) {
+    if (this.isPaused === shouldPause) return;
+    this.isPaused = shouldPause;
+    this.updateMenuState();
+  },
+
+  updateMenuState() {
+    if (this.startButton) this.startButton.disabled = !this.isPaused;
+    if (this.pauseButton) this.pauseButton.disabled = this.isPaused;
+    if (this.resetButton) this.resetButton.disabled = !this.isHost();
+  },
+
+  isHost() {
+    return this.hostId !== null && this.hostId === this.localPlayerId;
+  },
+
+  resetGame() {
+    if (!this.isHost()) return;
+    networkClient.send('resetGame', {});
+  },
+
+  exitGame() {
+    networkClient.disconnect();
+    setScene(NicknameScene);
+  },
+
+  resetForState(state) {
+    this.lastResetNonce = state.resetNonce;
+    this.isPaused = false;
+    this.gameOverModal.style.display = 'none';
+    this.lastLives = null;
+    this.lastInputs = { dir: null, space: false };
+
+    if (this.mapContainer) {
+      this.mapContainer.innerHTML = '';
+    }
+    this.tileElements = [];
+    for (const [, el] of this.playerSprites.entries()) {
+      el.remove();
+    }
+    this.playerSprites.clear();
+    this.serverPositions.clear();
+    this.displayPositions.clear();
+    this.animationTime.clear();
+    this.prevPlayerPositions.clear();
+    this.updateMenuState();
   },
 
   updateLivesDisplay(lives) {
@@ -290,6 +384,9 @@ const GameSceneMultiplayer = {
 
   update(dt) {
     this.updateFps();
+    if (this.isPaused) {
+      return;
+    }
     const isChatFocused = this.chatInput && document.activeElement === this.chatInput;
 
     // Send movement input to server (WASD controls)
