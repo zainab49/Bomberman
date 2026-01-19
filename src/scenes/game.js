@@ -44,6 +44,7 @@ const GameScene = {
     this.animationTime = 0;
     this.frameDuration = 0.15; // 0.15 seconds per frame
     this.isPaused = false;
+    this.isMenuOpen = false;
     
     // Create gameState adapter for compatibility with friend's AIController
     this.createGameStateAdapter();
@@ -67,6 +68,7 @@ const GameScene = {
     this.lastFpsSampleAt = performance.now();
     this.frameCount = 0;
     this.createGameMenu(root);
+    this.bindMenuShortcut();
     
     const mapContainer = create("div", {
       classes: "map",
@@ -386,6 +388,24 @@ const GameScene = {
     this.updateMenuState();
   },
 
+  bindMenuShortcut() {
+    if (this.menuKeyHandler) return;
+    this.menuKeyHandler = (event) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      this.toggleMenu();
+    };
+    window.addEventListener('keydown', this.menuKeyHandler);
+  },
+
+  toggleMenu() {
+    this.isMenuOpen = !this.isMenuOpen;
+    if (this.isMenuOpen) {
+      this.setPaused(true);
+    }
+    this.updateMenuState();
+  },
+
   setPaused(shouldPause) {
     if (this.isPaused === shouldPause) return;
     this.isPaused = shouldPause;
@@ -393,6 +413,9 @@ const GameScene = {
   },
 
   updateMenuState() {
+    if (this.menu) {
+      this.menu.classList.toggle('is-open', this.isMenuOpen);
+    }
     if (this.startButton) this.startButton.disabled = !this.isPaused;
     if (this.pauseButton) this.pauseButton.disabled = this.isPaused;
   },

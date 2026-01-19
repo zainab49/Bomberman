@@ -30,6 +30,7 @@ const GameSceneMultiplayer = {
     this.isPaused = false;
     this.hostId = null;
     this.lastResetNonce = null;
+    this.isMenuOpen = false;
 
     const root = getRoot();
     clear(root);
@@ -38,6 +39,7 @@ const GameSceneMultiplayer = {
     this.hud = create('div', { classes: 'lives-display', parent: root });
     this.fpsDisplay = create('div', { classes: 'fps-display', text: 'FPS: --', parent: root });
     this.createGameMenu(root);
+    this.bindMenuShortcut();
 
     // Layout container
     this.layout = create('div', { classes: 'game-layout', parent: root });
@@ -233,6 +235,26 @@ const GameSceneMultiplayer = {
     this.updateMenuState();
   },
 
+  bindMenuShortcut() {
+    if (this.menuKeyHandler) return;
+    this.menuKeyHandler = (event) => {
+      if (event.key !== 'Escape') return;
+      const isChatFocused = this.chatInput && document.activeElement === this.chatInput;
+      if (isChatFocused) return;
+      event.preventDefault();
+      this.toggleMenu();
+    };
+    window.addEventListener('keydown', this.menuKeyHandler);
+  },
+
+  toggleMenu() {
+    this.isMenuOpen = !this.isMenuOpen;
+    if (this.isMenuOpen) {
+      this.setPaused(true);
+    }
+    this.updateMenuState();
+  },
+
   setPaused(shouldPause) {
     if (this.isPaused === shouldPause) return;
     this.isPaused = shouldPause;
@@ -240,6 +262,9 @@ const GameSceneMultiplayer = {
   },
 
   updateMenuState() {
+    if (this.menu) {
+      this.menu.classList.toggle('is-open', this.isMenuOpen);
+    }
     if (this.startButton) this.startButton.disabled = !this.isPaused;
     if (this.pauseButton) this.pauseButton.disabled = this.isPaused;
     if (this.resetButton) this.resetButton.disabled = !this.isHost();
@@ -262,6 +287,7 @@ const GameSceneMultiplayer = {
   resetForState(state) {
     this.lastResetNonce = state.resetNonce;
     this.isPaused = false;
+    this.isMenuOpen = false;
     this.gameOverModal.style.display = 'none';
     this.lastLives = null;
     this.lastInputs = { dir: null, space: false };
