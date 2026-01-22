@@ -54,7 +54,7 @@ export class AIController {
     // Make bomb placement decisions (separate from movement)
     if (player.aiState.bombCooldown <= 0 && player.bombCount < player.maxBombs) {
       this.makeBombDecision(player);
-      player.aiState.bombCooldown = 0.8; // Wait 0.8 seconds between bomb decisions (more frequent)
+      player.aiState.bombCooldown = 0.3; // Wait 0.3 seconds between bomb decisions (much more frequent)
     }
   }
 
@@ -91,14 +91,26 @@ export class AIController {
       const escapeMoves = this.getEscapeMoves(player, validMoves);
       chosenDirection = this.chooseBestEscapeMove(escapeMoves.length > 0 ? escapeMoves : validMoves, player);
     } else {
-      // Normal: prioritize hunting other players over safe exploration
-      const huntMoves = this.getHuntMoves(player, validMoves);
+      // Normal: prioritize power-ups first, then hunt other players
       const targetMoves = this.getTargetMoves(player, validMoves);
+      const huntMoves = this.getHuntMoves(player, validMoves);
       
-      // Prioritize hunting enemies if any are nearby
-      if (huntMoves.length > 0) {
+      // Check if we're going towards a power-up (highest priority)
+      const nearestPowerup = this.findNearestPowerup(player.row, player.col);
+      if (nearestPowerup && targetMoves.length > 0) {
+        const powerupDistance = Math.abs(player.row - nearestPowerup.row) + Math.abs(player.col - nearestPowerup.col);
+        if (powerupDistance <= 5) { // If power-up is within 5 tiles, prioritize it
+          chosenDirection = this.chooseRandomDirection(targetMoves);
+        }
+      }
+      
+      // If no power-up targeting, hunt enemies
+      if (!chosenDirection && huntMoves.length > 0) {
         chosenDirection = this.chooseBestHuntMove(huntMoves, player);
-      } else {
+      }
+      
+      // Fallback to general targets
+      if (!chosenDirection) {
         chosenDirection = this.chooseRandomDirection(targetMoves.length > 0 ? targetMoves : validMoves);
       }
     }
@@ -118,12 +130,6 @@ export class AIController {
   makeBombDecision(player) {
     console.log(`[AI Debug] Player ${player.id} considering bomb placement...`);
     
-    // Never place bombs when in immediate danger
-    if (!this.isPositionSafeFromBombs(player.row, player.col)) {
-      console.log(`[AI Debug] Player ${player.id} is in danger, not placing bomb`);
-      return false;
-    }
-
     // Check if we can place a bomb at current position
     if (this.gameState.isBombAt(player.row, player.col)) {
       console.log(`[AI Debug] Player ${player.id} - bomb already at position`);
@@ -138,33 +144,29 @@ export class AIController {
 
     // Calculate strategic value of placing a bomb here
     const bombValue = this.calculateBombValue(player.row, player.col, player);
-    const threshold = this.getBombPlacementThreshold(player);
     
-    console.log(`[AI Debug] Player ${player.id} bomb value: ${bombValue}, threshold: ${threshold}, maxBombs: ${player.maxBombs}, currentBombs: ${player.bombCount}`);
+    console.log(`[AI Debug] Player ${player.id} bomb value: ${bombValue}, maxBombs: ${player.maxBombs}, currentBombs: ${player.bombCount}`);
     
-    // Only place bombs with positive strategic value
-    if (bombValue >= threshold) {
-      // Ensure we have a safe escape route before placing bomb
-      if (this.hasEscapeRoute(player.row, player.col, player)) {
-        const success = this.gameState.placeBomb(player.id);
-        if (success) {
-          console.log(`[AI] Player ${player.id} placed bomb at (${player.row}, ${player.col}) - value: ${bombValue}, bombs: ${player.bombCount}/${player.maxBombs}`);
-          
-          // Force immediate escape by clearing current movement target
-          player.targetRow = null;
-          player.targetCol = null;
-          player.aiState.currentDirection = null;
-          player.aiState.decisionCooldown = 0; // Force immediate escape decision
-          
-          return true;
-        } else {
-          console.log(`[AI Debug] Player ${player.id} failed to place bomb`);
-        }
+    // VERY aggressive bomb placement - place bombs almost always
+    const shouldPlaceBomb = bombValue > 0 || Math.random() < 0.3; // 30% chance even with 0 value
+    
+    if (shouldPlaceBomb) {
+      const success = this.gameState.placeBomb(player.id);
+      if (success) {
+        console.log(`[AI] Player ${player.id} placed bomb at (${player.row}, ${player.col}) - value: ${bombValue}, bombs: ${player.bombCount}/${player.maxBombs}`);
+        
+        // Force immediate escape by clearing current movement target
+        player.targetRow = null;
+        player.targetCol = null;
+        player.aiState.currentDirection = null;
+        player.aiState.decisionCooldown = 0; // Force immediate escape decision
+        
+        return true;
       } else {
-        console.log(`[AI Debug] Player ${player.id} has no escape route`);
+        console.log(`[AI Debug] Player ${player.id} failed to place bomb`);
       }
     } else {
-      console.log(`[AI Debug] Player ${player.id} bomb value too low (${bombValue} < ${threshold})`);
+      console.log(`[AI Debug] Player ${player.id} chose not to place bomb (value: ${bombValue})`);
     }
     
     return false;
@@ -202,7 +204,7 @@ export class AIController {
 
         // Hit destructible block - valuable!
         if (this.gameState.map[checkRow][checkCol] === TILE_BLOCK) {
-          value += 10; // High value for destroying blocks
+          value += 15; // Higher value for destroying blocks
           blocksInRange++;
           break; // Block stops explosion
         }
@@ -219,7 +221,7 @@ export class AIController {
     for (const [, otherPlayer] of this.gameState.players.entries()) {
       if (otherPlayer.id !== player.id && otherPlayer.isAlive) {
         if (this.wouldBombHitPlayer(row, col, otherPlayer, bombRange)) {
-          value += 5; // Medium value for threatening players
+          value += 10; // High value for threatening players
           playersInRange++;
         }
       }
@@ -236,9 +238,9 @@ export class AIController {
       value += 3 * adjacentBlocks; // Bonus for being next to blocks
     }
 
-    // Slight penalty for placing bombs with no strategic value
+    // Add base value for any bomb placement to encourage action
     if (value === 0) {
-      value = -1; // Small penalty, but still allow some random bomb placement
+      value = 2; // Small positive value to encourage bomb placement
     }
 
     console.log(`[AI Debug] Bomb value breakdown for player ${player.id} at (${row},${col}): blocks=${blocksInRange}, players=${playersInRange}, adjacent=${adjacentBlocks}, total=${value}`);
@@ -302,14 +304,14 @@ export class AIController {
     const alivePlayers = Array.from(this.gameState.players.values()).filter(p => p.lives > 0).length;
     const hasAdjacentBlocks = this.countAdjacentBlocks(player.row, player.col) > 0;
     
-    // More aggressive thresholds - place bombs more frequently
+    // Very aggressive thresholds - place bombs much more frequently
     let threshold;
     if (alivePlayers <= 2) {
-      threshold = hasAdjacentBlocks ? 2 : 5; // Very aggressive endgame
+      threshold = hasAdjacentBlocks ? 1 : 3; // Very aggressive endgame
     } else if (alivePlayers <= 3) {
-      threshold = hasAdjacentBlocks ? 3 : 8; // Aggressive mid-game  
+      threshold = hasAdjacentBlocks ? 2 : 4; // Aggressive mid-game  
     } else {
-      threshold = hasAdjacentBlocks ? 5 : 12; // Moderate early game
+      threshold = hasAdjacentBlocks ? 3 : 5; // Aggressive early game
     }
 
     // Factor in player's power-ups - more bombs = more aggressive
@@ -322,14 +324,13 @@ export class AIController {
     
     console.log(`[AI Debug] Player ${player.id} threshold: ${threshold}, hasAdjacentBlocks: ${hasAdjacentBlocks}, alivePlayers: ${alivePlayers}, maxBombs: ${player.maxBombs}`);
     
-    return Math.max(2, threshold); // Minimum threshold of 2 for aggressive play
+    return Math.max(1, threshold); // Minimum threshold of 1 for very aggressive play
   }
 
   /**
    * Check if AI has a safe escape route before placing bomb
    */
   hasEscapeRoute(row, col, player) {
-    // TEMPORARY: Always return true for testing
     console.log(`[AI Debug] Player ${player.id} checking escape routes...`);
     
     const bombRange = player.bombRange;
@@ -347,7 +348,6 @@ export class AIController {
       
       // Check if escape position is valid
       if (!this.isValidMove(escapeRow, escapeCol)) {
-        console.log(`[AI Debug] Invalid move to (${escapeRow}, ${escapeCol})`);
         continue;
       }
       
@@ -355,19 +355,14 @@ export class AIController {
       if (!this.isPositionInBombExplosion(escapeRow, escapeCol, row, col, bombRange)) {
         // Also check if it's safe from other existing bombs
         if (this.isPositionSafeFromBombs(escapeRow, escapeCol)) {
-          console.log(`[AI Debug] Safe escape route found: (${escapeRow}, ${escapeCol})`);
           safeRoutes++;
-        } else {
-          console.log(`[AI Debug] Escape route (${escapeRow}, ${escapeCol}) not safe from other bombs`);
         }
-      } else {
-        console.log(`[AI Debug] Escape route (${escapeRow}, ${escapeCol}) would be hit by our bomb`);
       }
     }
     
-    // TEMPORARY: Always allow bomb placement for testing
-    console.log(`[AI Debug] Player ${player.id} escape routes: ${safeRoutes} - ALLOWING FOR TESTING`);
-    return true; // Always return true for testing
+    // Allow bomb placement if there's at least one escape route, or take risk if strategic value is high
+    console.log(`[AI Debug] Player ${player.id} escape routes: ${safeRoutes}`);
+    return safeRoutes > 0; // Require at least one escape route
   }
 
   /**
