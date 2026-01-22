@@ -34,6 +34,9 @@ const LobbyScene = {
       return;
     }
 
+    // Set game mode to multiplayer (no AI players)
+    networkClient.send('setGameMode', { gameMode: 'multiplayer' });
+
     // Set up message handlers
     this.setupMessageHandlers();
 

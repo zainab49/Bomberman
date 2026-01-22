@@ -15,10 +15,11 @@ export class GameServer {
     this.gameTickRate = 60; // FPS
     this.isRunning = false;
     this.inLobby = true;
-    this.MIN_PLAYERS_TO_START = 1; // Allow single player with AI
+    this.MIN_PLAYERS_TO_START = 1; // Allow games with any number of human players (no AI)
     this.hostId = null;
     this.roomCode = null;
     this.resetNonce = 0;
+    this.gameMode = 'multiplayer'; // 'solo' or 'multiplayer'
   }
 
   /**
@@ -64,6 +65,9 @@ export class GameServer {
     const { type, payload } = message;
 
     switch (type) {
+      case 'setGameMode':
+        this.setGameMode(payload.gameMode);
+        break;
       case 'join':
         this.playerJoin(playerId, payload.nickname, payload.character, payload.roomCode);
         break;
@@ -87,6 +91,18 @@ export class GameServer {
         break;
       default:
         console.warn(`[Server] Unknown message type: ${type} from Player ${playerId}`);
+    }
+  }
+
+  /**
+   * Set game mode (solo or multiplayer)
+   */
+  setGameMode(gameMode) {
+    if (gameMode === 'solo' || gameMode === 'multiplayer') {
+      this.gameMode = gameMode;
+      console.log(`[Server] Game mode set to: ${gameMode}`);
+    } else {
+      console.warn(`[Server] Invalid game mode: ${gameMode}`);
     }
   }
 
@@ -181,12 +197,12 @@ export class GameServer {
    * Start game
    */
   startGame() {
-    console.log(`[Game Start Debug] Starting game with ${this.gameState.players.size} human players`);
+    console.log(`[Game Start Debug] Starting ${this.gameMode} game with ${this.gameState.players.size} human players`);
     
-    // Add AI players to fill up to 4 total players
+    // Add AI players only in solo mode
     this.addAIPlayers();
     
-    console.log(`[Game Start Debug] After adding AI: ${this.gameState.players.size} total players`);
+    console.log(`[Game Start Debug] ${this.gameMode} mode: ${this.gameState.players.size} total players`);
     
     // Debug: Log all player states for verification
     this.logPlayerStates();
@@ -194,9 +210,9 @@ export class GameServer {
     this.inLobby = false;
     this.isRunning = true;
     this.gameState.resetNonce = this.resetNonce;
-    console.log(`[Server] Game started with ${this.gameState.players.size} players`);
+    console.log(`[Server] ${this.gameMode} game started with ${this.gameState.players.size} players`);
     
-    // Send game state to all clients to ensure they see all players including AI
+    // Send game state to all clients to ensure they see all players
     this.broadcastMessage('gameState', this.gameState.getState());
     this.broadcastMessage('gameStart', {});
     this.gameLoop();
@@ -206,11 +222,17 @@ export class GameServer {
    * Add AI players to reach desired player count (called when game starts)
    */
   addAIPlayers() {
-    const targetPlayerCount = 4; // Always fill up to 4 players total
+    // Only add AI players in solo mode
+    if (this.gameMode !== 'solo') {
+      console.log('[Server] Multiplayer mode - no AI players will be added');
+      return;
+    }
+    
+    const targetPlayerCount = 4; // Solo mode: 1 human + 3 AI
     const currentPlayers = this.gameState.players.size;
     const aiCharacters = ['frost', 'sage', 'ninja']; // Different characters for AI
     
-    console.log(`[AI Debug] Current players: ${currentPlayers}, Target: ${targetPlayerCount}`);
+    console.log(`[AI Debug] Solo mode - Current players: ${currentPlayers}, Target: ${targetPlayerCount}`);
     
     for (let i = currentPlayers; i < targetPlayerCount && i < this.maxPlayers; i++) {
       const aiId = -1000 - i; // Use negative IDs for AI players
@@ -226,7 +248,7 @@ export class GameServer {
       aiPlayer.isAI = true;
       this.initializeAIState(aiPlayer);
       
-      console.log(`[Server] Added AI player: ${aiNickname} (${aiCharacter}) at position (${aiPlayer.row}, ${aiPlayer.col}) - Game-only`);
+      console.log(`[Server] Added AI player: ${aiNickname} (${aiCharacter}) at position (${aiPlayer.row}, ${aiPlayer.col}) - Solo mode`);
     }
     
     console.log(`[AI Debug] Total players after adding AI: ${this.gameState.players.size}`);
@@ -468,6 +490,7 @@ export class GameServer {
       }
     }
 
+    // Add AI players only in solo mode
     this.addAIPlayers();
     this.inLobby = false;
     const wasRunning = this.isRunning;
