@@ -133,15 +133,15 @@ export class AIController {
     const bombValue = this.calculateBombValue(player.row, player.col, player);
     const threshold = this.getBombPlacementThreshold(player);
     
-    console.log(`[AI Debug] Player ${player.id} bomb value: ${bombValue}, threshold: ${threshold}`);
+    console.log(`[AI Debug] Player ${player.id} bomb value: ${bombValue}, threshold: ${threshold}, maxBombs: ${player.maxBombs}, currentBombs: ${player.bombCount}`);
     
-    // TEMPORARY: For testing, place bombs even with negative value
-    if (bombValue >= -5) { // Allow bombs even with bad strategic value for testing
+    // Only place bombs with positive strategic value
+    if (bombValue >= threshold) {
       // Ensure we have a safe escape route before placing bomb
       if (this.hasEscapeRoute(player.row, player.col, player)) {
         const success = this.gameState.placeBomb(player.id);
         if (success) {
-          console.log(`[AI] Player ${player.id} placed bomb at (${player.row}, ${player.col}) - value: ${bombValue} (TESTING MODE)`);
+          console.log(`[AI] Player ${player.id} placed bomb at (${player.row}, ${player.col}) - value: ${bombValue}, bombs: ${player.bombCount}/${player.maxBombs}`);
           return true;
         } else {
           console.log(`[AI Debug] Player ${player.id} failed to place bomb`);
@@ -150,7 +150,7 @@ export class AIController {
         console.log(`[AI Debug] Player ${player.id} has no escape route`);
       }
     } else {
-      console.log(`[AI Debug] Player ${player.id} bomb value too low (${bombValue} < -5)`);
+      console.log(`[AI Debug] Player ${player.id} bomb value too low (${bombValue} < ${threshold})`);
     }
     
     return false;
@@ -288,24 +288,27 @@ export class AIController {
     const alivePlayers = Array.from(this.gameState.players.values()).filter(p => p.lives > 0).length;
     const hasAdjacentBlocks = this.countAdjacentBlocks(player.row, player.col) > 0;
     
-    // VERY low thresholds for testing - AI will place bombs frequently
+    // More conservative thresholds - only place bombs with clear strategic value
     let threshold;
     if (alivePlayers <= 2) {
-      threshold = hasAdjacentBlocks ? 0 : 1; // Almost always place bombs when few players left
+      threshold = hasAdjacentBlocks ? 5 : 10; // High value needed when few players left
     } else if (alivePlayers <= 3) {
-      threshold = hasAdjacentBlocks ? 0 : 2; // Very aggressive
+      threshold = hasAdjacentBlocks ? 8 : 15; // Moderate aggressiveness  
     } else {
-      threshold = hasAdjacentBlocks ? 1 : 3; // Still aggressive
+      threshold = hasAdjacentBlocks ? 10 : 20; // Conservative early game
     }
 
-    // Factor in player's power-ups - more bombs = more aggressive
+    // Factor in player's power-ups - more bombs = slightly more aggressive
+    if (player.maxBombs >= 2) {
+      threshold -= 2; // Slightly more aggressive with extra bomb capacity
+    }
     if (player.maxBombs >= 3) {
-      threshold -= 1; // More aggressive with more bombs
+      threshold -= 3; // More aggressive with multiple bombs
     }
     
-    console.log(`[AI Debug] Player ${player.id} threshold: ${Math.max(0, threshold)}, hasAdjacentBlocks: ${hasAdjacentBlocks}, alivePlayers: ${alivePlayers}`);
+    console.log(`[AI Debug] Player ${player.id} threshold: ${threshold}, hasAdjacentBlocks: ${hasAdjacentBlocks}, alivePlayers: ${alivePlayers}, maxBombs: ${player.maxBombs}`);
     
-    return Math.max(0, threshold); // Allow threshold of 0 for maximum aggressiveness
+    return Math.max(5, threshold); // Minimum threshold of 5 to ensure strategic play
   }
 
   /**

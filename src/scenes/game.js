@@ -55,8 +55,6 @@ const GameScene = {
     const root = getRoot();
     clear(root);
     
-    create("h1", { text: "Game Scene (test)", parent: root });
-    
     // Add lives display
     this.livesDisplay = create("div", {
       classes: "lives-display",
@@ -64,8 +62,6 @@ const GameScene = {
     });
     this.lastLives = null;
     this.updateLivesDisplay(this.getHumanPlayer().lives);
-    this.fpsDisplay = create("div", { classes: "fps-display", text: "FPS: --", parent: root });
-    this.lastFpsSampleAt = performance.now();
     this.frameCount = 0;
     this.createGameMenu(root);
     this.bindMenuShortcut();
@@ -429,7 +425,6 @@ const GameScene = {
   },
 
   update(dt) {
-    this.updateFps();
     // Don't update game logic if game is over
     if (this.gameOver || this.isPaused) {
       return;
@@ -616,22 +611,8 @@ const GameScene = {
     
     // Player overlay handled above
     
-    // Update FPS counter
-    this.updateFps();
-  },
 
-  updateFps() {
-    this.frameCount += 1;
-    const now = performance.now();
-    const elapsed = now - this.lastFpsSampleAt;
-    if (elapsed >= 500) {
-      const fps = Math.round((this.frameCount * 1000) / elapsed);
-      if (this.fpsDisplay) {
-        this.fpsDisplay.textContent = `FPS: ${fps}`;
-      }
-      this.frameCount = 0;
-      this.lastFpsSampleAt = now;
-    }
+
   },
 
   updateLivesDisplay(lives) {

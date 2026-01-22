@@ -37,7 +37,6 @@ const GameSceneMultiplayer = {
 
     // Header/HUD
     this.hud = create('div', { classes: 'lives-display', parent: root });
-    this.fpsDisplay = create('div', { classes: 'fps-display', text: 'FPS: --', parent: root });
     this.createGameMenu(root);
     this.bindMenuShortcut();
 
@@ -409,7 +408,6 @@ const GameSceneMultiplayer = {
   },
 
   update(dt) {
-    this.updateFps();
     if (this.isPaused) {
       return;
     }
@@ -501,19 +499,6 @@ const GameSceneMultiplayer = {
     // Visuals are updated in onGameState; we keep this for future effects.
   },
 
-  updateFps() {
-    this.frameCount += 1;
-    const now = performance.now();
-    const elapsed = now - this.lastFpsSampleAt;
-    if (elapsed >= 500) {
-      const fps = Math.round((this.frameCount * 1000) / elapsed);
-      if (this.fpsDisplay) {
-        this.fpsDisplay.textContent = `FPS: ${fps}`;
-      }
-      this.frameCount = 0;
-      this.lastFpsSampleAt = now;
-    }
-  },
 };
 
 export default GameSceneMultiplayer;
