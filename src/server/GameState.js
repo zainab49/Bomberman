@@ -46,6 +46,7 @@ export class GameState {
       isMoving: false,
       targetRow: null,
       targetCol: null,
+      teamId: null,
     };
 
     this.players.set(playerId, player);
@@ -444,6 +445,7 @@ export class GameState {
         lives: p.lives,
         isAlive: p.isAlive,
         lastMoveDir: p.lastMoveDir,
+        teamId: p.teamId || null,
       })),
       bombs: this.bombs.map(b => ({ row: b.row, col: b.col, timer: b.timer })),
       explosions: this.explosions.map(e => ({ row: e.row, col: e.col })),

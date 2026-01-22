@@ -20,6 +20,7 @@ export class GameServer {
     this.roomCode = null;
     this.resetNonce = 0;
     this.gameMode = 'multiplayer'; // 'solo' or 'multiplayer'
+    this.matchType = 'normal'; // 'normal' or 'teams'
   }
 
   /**
@@ -69,13 +70,13 @@ export class GameServer {
         this.setGameMode(payload.gameMode);
         break;
       case 'join':
-        this.playerJoin(playerId, payload.nickname, payload.character, payload.roomCode);
+        this.playerJoin(playerId, payload.nickname, payload.character, payload.roomCode, payload.gameMode);
         break;
       case 'setReady':
         this.setPlayerReady(playerId, payload.ready);
         break;
       case 'startGame':
-        this.startGame();
+        this.startGame(playerId);
         break;
       case 'resetGame':
         this.resetGame(playerId);
@@ -109,7 +110,7 @@ export class GameServer {
   /**
    * Handle player join
    */
-  playerJoin(playerId, nickname, character, roomCode) {
+  playerJoin(playerId, nickname, character, roomCode, gameMode) {
     if (!this.isValidJoinCode(roomCode)) {
       const ws = this.clients.get(playerId)?.ws;
       if (ws && ws.readyState === 1) {
@@ -143,6 +144,11 @@ export class GameServer {
       if (!this.roomCode) {
         this.roomCode = this.generateRoomCode();
       }
+      if (this.isValidMatchType(gameMode)) {
+        this.matchType = gameMode;
+      } else {
+        this.matchType = 'normal';
+      }
       this.broadcastHost();
     }
 
@@ -152,7 +158,7 @@ export class GameServer {
       // Send confirmation
       ws.send(JSON.stringify({
         type: 'joinSuccess',
-        payload: { playerId, player, roomCode: this.roomCode },
+        payload: { playerId, player, roomCode: this.roomCode, gameMode: this.matchType },
       }));
 
       // Broadcast updated lobby state
@@ -196,22 +202,36 @@ export class GameServer {
   /**
    * Start game
    */
-  startGame() {
+  startGame(requesterId = null) {
+    if (this.matchType === 'teams') {
+      const humanCount = this.clients.size;
+      if (humanCount < 4) {
+        if (typeof requesterId === 'number') {
+          this.sendToPlayer(requesterId, 'error', { message: '2 vs 2 needs 4 players.' });
+        }
+        return;
+      }
+    }
+
     console.log(`[Game Start Debug] Starting ${this.gameMode} game with ${this.gameState.players.size} human players`);
-    
+
     // Add AI players only in solo mode
     this.addAIPlayers();
-    
+
+    if (this.matchType === 'teams') {
+      this.assignTeams();
+    }
+
     console.log(`[Game Start Debug] ${this.gameMode} mode: ${this.gameState.players.size} total players`);
-    
+
     // Debug: Log all player states for verification
     this.logPlayerStates();
-    
+
     this.inLobby = false;
     this.isRunning = true;
     this.gameState.resetNonce = this.resetNonce;
     console.log(`[Server] ${this.gameMode} game started with ${this.gameState.players.size} players`);
-    
+
     // Send game state to all clients to ensure they see all players
     this.broadcastMessage('gameState', this.gameState.getState());
     this.broadcastMessage('gameStart', {});
@@ -325,10 +345,20 @@ export class GameServer {
     }
 
     // Check win condition
-    const winner = this.gameState.getWinner();
-    if (winner) {
-      this.broadcastMessage('gameOver', { winner: winner.nickname });
-      this.stopGame();
+    if (!this.inLobby) {
+      if (this.matchType === 'teams') {
+        const teamWinner = this.getTeamWinner();
+        if (teamWinner) {
+          this.broadcastMessage('gameOver', { winner: `Team ${teamWinner}` });
+          this.stopGame();
+        }
+      } else {
+        const winner = this.gameState.getWinner();
+        if (winner) {
+          this.broadcastMessage('gameOver', { winner: winner.nickname });
+          this.stopGame();
+        }
+      }
     }
 
     if (nickname) {
@@ -353,7 +383,7 @@ export class GameServer {
 
     const message = JSON.stringify({
       type: 'lobbyState',
-      payload: { players, hostId: this.hostId, roomCode: this.roomCode },
+      payload: { players, hostId: this.hostId, roomCode: this.roomCode, gameMode: this.matchType },
     });
 
     for (const [, client] of this.clients) {
@@ -393,13 +423,22 @@ export class GameServer {
       this.gameState.checkPowerupCollection();
 
       // Check win condition
-      const aliveCount = Array.from(this.gameState.players.values()).filter(p => p.lives > 0).length;
-      if (aliveCount <= 1) {
-        const winner = this.gameState.getWinner();
-        if (winner) {
-          this.broadcastMessage('gameOver', { winner: winner.nickname });
+      if (this.matchType === 'teams') {
+        const teamWinner = this.getTeamWinner();
+        if (teamWinner) {
+          this.broadcastMessage('gameOver', { winner: `Team ${teamWinner}` });
           this.stopGame();
           return;
+        }
+      } else {
+        const aliveCount = Array.from(this.gameState.players.values()).filter(p => p.lives > 0).length;
+        if (aliveCount <= 1) {
+          const winner = this.gameState.getWinner();
+          if (winner) {
+            this.broadcastMessage('gameOver', { winner: winner.nickname });
+            this.stopGame();
+            return;
+          }
         }
       }
 
@@ -420,6 +459,7 @@ export class GameServer {
     const state = {
       ...this.gameState.getState(),
       hostId: this.hostId,
+      gameMode: this.matchType,
     };
     const message = JSON.stringify({ type: 'gameState', payload: state });
 
@@ -461,6 +501,7 @@ export class GameServer {
     if (this.clients.size === 0) {
       this.hostId = null;
       this.roomCode = null;
+      this.matchType = 'normal';
       return;
     }
     this.hostId = this.clients.keys().next().value;
@@ -470,6 +511,10 @@ export class GameServer {
   resetGame(requesterId) {
     if (requesterId !== this.hostId) {
       this.sendToPlayer(requesterId, 'error', { message: 'Only the host can reset the game.' });
+      return;
+    }
+    if (this.matchType === 'teams' && this.clients.size < 4) {
+      this.sendToPlayer(requesterId, 'error', { message: '2 vs 2 needs 4 players.' });
       return;
     }
 
@@ -492,6 +537,9 @@ export class GameServer {
 
     // Add AI players only in solo mode
     this.addAIPlayers();
+    if (this.matchType === 'teams') {
+      this.assignTeams();
+    }
     this.inLobby = false;
     const wasRunning = this.isRunning;
     this.isRunning = true;
@@ -502,6 +550,30 @@ export class GameServer {
     if (!wasRunning) {
       this.gameLoop();
     }
+  }
+
+  assignTeams() {
+    const humanPlayers = Array.from(this.gameState.players.values()).filter(p => !p.isAI);
+    humanPlayers.forEach((player, index) => {
+      player.teamId = index < 2 ? 1 : 2;
+    });
+  }
+
+  getTeamWinner() {
+    const aliveTeams = new Set();
+    for (const player of this.gameState.players.values()) {
+      if (player.lives > 0 && player.teamId) {
+        aliveTeams.add(player.teamId);
+      }
+    }
+    if (aliveTeams.size === 1) {
+      return Array.from(aliveTeams)[0];
+    }
+    return null;
+  }
+
+  isValidMatchType(value) {
+    return value === 'normal' || value === 'teams';
   }
 
   /**

@@ -728,6 +728,17 @@ body::after {
   padding: 20px;
   background: transparent;
   font-family: 'Trebuchet MS', 'Georgia', serif;
+  position: relative;
+}
+
+.mode-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  padding: 20px;
+  background: transparent;
+  font-family: 'Trebuchet MS', 'Georgia', serif;
+  position: relative;
 }
 
 .lobby-header {
@@ -778,6 +789,92 @@ body::after {
   width: 100%;
   flex: 1;
   align-items: center;
+}
+
+.mode-content {
+  display: grid;
+  gap: 2rem;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  max-width: 900px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.mode-panel {
+  background: rgba(15, 36, 24, 0.85);
+  border: 3px solid rgba(155, 244, 193, 0.35);
+  padding: 2rem;
+  box-shadow:
+    0 0 16px rgba(155, 244, 193, 0.2),
+    inset 0 0 12px rgba(245, 220, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.mode-text {
+  font-size: 1rem;
+  color: var(--mist);
+  text-align: center;
+  letter-spacing: 1px;
+}
+
+.mode-input {
+  width: 100%;
+  padding: 0.9rem 1rem;
+  font-size: 1rem;
+  border: 2px solid rgba(155, 244, 193, 0.35);
+  background: rgba(11, 15, 13, 0.9);
+  color: var(--mist);
+  outline: none;
+  transition: border-color 0.3s ease;
+  font-family: 'Trebuchet MS', 'Georgia', serif;
+  letter-spacing: 1px;
+  text-align: center;
+}
+
+.mode-input:focus {
+  border-color: var(--fae-glow);
+}
+
+.mode-button {
+  width: 100%;
+  padding: 0.9rem 1.2rem;
+  font-size: 1.05rem;
+  font-weight: bold;
+  color: var(--ink);
+  background: linear-gradient(135deg, var(--fae-bloom), #ffffff);
+  border: 2px solid var(--ink);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  font-family: 'Trebuchet MS', 'Georgia', serif;
+  box-shadow:
+    3px 3px 0px var(--forest-glade),
+    6px 6px 0px var(--ink);
+}
+
+.mode-button:hover {
+  background: linear-gradient(135deg, #ffe9ff, #ffffff);
+  transform: translate(2px, 2px);
+  box-shadow:
+    2px 2px 0px var(--forest-glade),
+    4px 4px 0px var(--ink);
+}
+
+.mode-button:active {
+  transform: translate(4px, 4px);
+  box-shadow: none;
+}
+
+.back-button.back-button-top {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: auto;
+  padding: 0.8rem 1.4rem;
+  margin: 0;
 }
 
 .lobby-content--chat-left {

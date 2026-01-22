@@ -1,13 +1,12 @@
 import { getRoot, clear, create } from '../framework/dom.js';
 import { setScene } from '../framework/state.js';
-import LobbyScene from './lobby-multiplayer.js';
+import MultiplayerMenuScene from './multiplayer-menu.js';
 import LobbySceneSolo from './lobby.js';
 
 // Global variables to store nickname, character choice, and game mode
 let playerNickname = "";
 let playerCharacter = "mystic";
 let gameMode = "multiplayer"; // "multiplayer" or "solo"
-let playerRoomCode = "";
 
 const NicknameScene = {
   init() {
@@ -92,27 +91,6 @@ const NicknameScene = {
       parent: inputGroup
     });
 
-    const roomCodeGroup = create("div", {
-      classes: "input-group",
-      parent: formContainer
-    });
-
-    this.roomCodeInput = create("input", {
-      attributes: {
-        type: "text",
-        placeholder: "Room code (6 digits, leave blank to host)",
-        maxlength: "6",
-        autocomplete: "off"
-      },
-      classes: ["nickname-input", "room-code-input"],
-      parent: roomCodeGroup
-    });
-
-    this.roomCodeError = create("div", {
-      text: "Room code must be 6 digits",
-      classes: "error-message",
-      parent: roomCodeGroup
-    });
 
     // Character select
     const characterSelect = create("div", {
@@ -166,7 +144,7 @@ const NicknameScene = {
     });
 
     this.startButton = create("button", {
-      text: "Join Lobby",
+      text: "Multiplayer",
       classes: "start-button",
       parent: buttonContainer
     });
@@ -235,9 +213,6 @@ const NicknameScene = {
       this.validateInput();
     });
 
-    this.roomCodeInput.addEventListener('input', () => {
-      this.validateRoomCode();
-    });
 
     // Focus input on load
     setTimeout(() => {
@@ -255,24 +230,6 @@ const NicknameScene = {
       this.showError(false);
     }
     
-    return isValid;
-  },
-
-  validateRoomCode() {
-    if (gameMode === "solo") {
-      return true;
-    }
-    const rawCode = this.roomCodeInput.value.trim();
-    const isValid = rawCode.length === 0 || (/^\d{6}$/.test(rawCode));
-
-    if (this.roomCodeInput.value.length > 0 && !isValid) {
-      this.roomCodeInput.classList.add('error');
-      this.roomCodeError.classList.add('show');
-    } else {
-      this.roomCodeInput.classList.remove('error');
-      this.roomCodeError.classList.remove('show');
-    }
-
     return isValid;
   },
 
@@ -300,8 +257,6 @@ const NicknameScene = {
 
   handleStartGame() {
     const nickname = this.nicknameInput.value.trim();
-    const roomCode = this.roomCodeInput.value.trim();
-    
     if (!nickname) {
       this.errorMessage.textContent = "Please enter a nickname";
       this.showError(true);
@@ -316,11 +271,6 @@ const NicknameScene = {
       return;
     }
 
-    if (gameMode === "multiplayer" && !this.validateRoomCode()) {
-      this.roomCodeInput.focus();
-      return;
-    }
-
     // Disable buttons and show loading state
     this.startButton.disabled = true;
     this.soloButton.disabled = true;
@@ -329,12 +279,11 @@ const NicknameScene = {
     
     playerNickname = nickname;
     playerCharacter = this.selectedCharacterId;
-    playerRoomCode = roomCode;
     
     console.log(`[Nickname] Starting ${gameMode} mode with nickname: ${nickname}, character: ${this.selectedCharacterId}`);
     
     // Route to appropriate scene based on game mode
-    const targetScene = gameMode === "solo" ? LobbySceneSolo : LobbyScene;
+    const targetScene = gameMode === "solo" ? LobbySceneSolo : MultiplayerMenuScene;
     
     // Small delay for better UX
     setTimeout(() => {
@@ -352,4 +301,4 @@ const NicknameScene = {
 };
 
 export default NicknameScene;
-export { playerNickname, playerCharacter, gameMode, playerRoomCode };
+export { playerNickname, playerCharacter, gameMode };

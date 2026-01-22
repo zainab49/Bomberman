@@ -2,7 +2,8 @@ import { getRoot, clear, create } from '../framework/dom.js';
 import { setScene } from '../framework/state.js';
 import { networkClient } from '../framework/network.js';
 import GameSceneMultiplayer from './game-multiplayer.js';
-import NicknameScene, { playerCharacter, playerNickname, playerRoomCode } from './nickname.js';
+import NicknameScene, { playerCharacter, playerNickname } from './nickname.js';
+import { selectedMultiplayerMode, joinRoomCode } from './multiplayer-menu.js';
 
 const LobbyScene = {
   players: [],
@@ -11,6 +12,8 @@ const LobbyScene = {
   lastChatSentAt: 0,
   lastChatSentMessage: '',
   roomCode: '',
+  gameMode: '',
+  pendingStart: false,
   
   // Timer state
   lobbyStartTime: 0,        // When players first entered lobby
@@ -47,7 +50,8 @@ const LobbyScene = {
     networkClient.send('join', {
       nickname: playerNickname,
       character: playerCharacter,
-      roomCode: playerRoomCode,
+      roomCode: joinRoomCode,
+      gameMode: selectedMultiplayerMode,
     });
   },
 
@@ -59,6 +63,10 @@ const LobbyScene = {
         this.roomCode = payload.roomCode;
         this.updateRoomCodeDisplay();
       }
+      if (payload?.gameMode) {
+        this.gameMode = payload.gameMode;
+        this.updateModeDisplay();
+      }
     });
 
     networkClient.on('lobbyState', (payload) => {
@@ -67,18 +75,23 @@ const LobbyScene = {
       if (payload?.roomCode) {
         this.roomCode = payload.roomCode;
       }
+      if (payload?.gameMode) {
+        this.gameMode = payload.gameMode;
+      }
       this.updatePlayersDisplay();
       this.updateRoomCodeDisplay();
+      this.updateModeDisplay();
     });
 
-    // Note: We ignore 'gameStart' from server - lobby timer controls when game starts
     networkClient.on('gameStart', (payload) => {
-      console.log('[Lobby] Server sent gameStart, but lobby timer is in control');
-      // Don't start game here - let the lobby timer logic handle it
+      console.log('[Lobby] Server sent gameStart');
+      this.pendingStart = false;
+      setScene(GameSceneMultiplayer);
     });
 
     networkClient.on('error', (payload) => {
       console.error('[Lobby] Server error:', payload.message);
+      this.pendingStart = false;
       this.showError(payload.message);
     });
 
@@ -125,6 +138,12 @@ const LobbyScene = {
 
     this.roomCodeDisplay = create('div', {
       text: 'Room Code: ----',
+      classes: 'lobby-room-code',
+      parent: header,
+    });
+
+    this.modeDisplay = create('div', {
+      text: 'Mode: --',
       classes: 'lobby-room-code',
       parent: header,
     });
@@ -179,8 +198,8 @@ const LobbyScene = {
 
     this.backButton = create('button', {
       text: '⬅️ Back',
-      classes: 'back-button',
-      parent: controlsPanel,
+      classes: ['back-button', 'back-button-top'],
+      parent: container,
       events: {
         click: () => this.goBack(),
       },
@@ -249,6 +268,12 @@ const LobbyScene = {
     this.roomCodeDisplay.textContent = `Room Code: ${codeText}`;
   },
 
+  updateModeDisplay() {
+    if (!this.modeDisplay) return;
+    const modeText = this.gameMode === 'teams' ? '2 vs 2 Teams' : 'Normal';
+    this.modeDisplay.textContent = `Mode: ${modeText}`;
+  },
+
   updateLobbyStatus() {
     if (!this.statusPanel) return;
 
@@ -287,9 +312,8 @@ const LobbyScene = {
   startGame() {
     console.log('[Lobby] Client-side timer triggered game start, notifying server...');
     // Tell server to start the game
+    this.pendingStart = true;
     networkClient.send('startGame', {});
-    // Transition to game scene
-    setScene(GameSceneMultiplayer);
   },
 
   goBack() {
@@ -390,6 +414,10 @@ const LobbyScene = {
   update(dt) {
     const playerCount = this.players.length;
 
+    if (this.gameMode === 'teams' && playerCount < 4) {
+      return;
+    }
+
     if (playerCount < 2) {
       // Not enough players yet
       return;
@@ -421,7 +449,7 @@ const LobbyScene = {
       const allReady = this.players.every(p => p.ready);
 
       // Game starts if all are ready OR timer ends
-      if (allReady || this.readyTimeRemaining <= 0) {
+      if ((allReady || this.readyTimeRemaining <= 0) && !this.pendingStart) {
         console.log('[Lobby] Starting game - all ready or timer ended');
         this.startGame();
         return;
