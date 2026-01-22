@@ -142,6 +142,13 @@ export class AIController {
         const success = this.gameState.placeBomb(player.id);
         if (success) {
           console.log(`[AI] Player ${player.id} placed bomb at (${player.row}, ${player.col}) - value: ${bombValue}, bombs: ${player.bombCount}/${player.maxBombs}`);
+          
+          // Force immediate escape by clearing current movement target
+          player.targetRow = null;
+          player.targetCol = null;
+          player.aiState.currentDirection = null;
+          player.aiState.decisionCooldown = 0; // Force immediate escape decision
+          
           return true;
         } else {
           console.log(`[AI Debug] Player ${player.id} failed to place bomb`);
@@ -652,11 +659,15 @@ export class AIController {
     const nearestPowerup = this.findNearestPowerup(currentRow, currentCol);
     let primaryTarget = nearestPowerup;
 
-    // Priority 2: Find nearest destructible block (lower priority)
+    // Priority 2: Find strategic blocks to destroy (blocks that open paths)
+    if (!primaryTarget) {
+      primaryTarget = this.findStrategicBlock(currentRow, currentCol);
+    }
+
+    // Priority 3: Find any destructible block as fallback
     if (!primaryTarget) {
       primaryTarget = this.findNearestDestructibleBlock(currentRow, currentCol);
     }
-    
     if (!primaryTarget) {
       return []; // No targets found
     }
@@ -683,6 +694,93 @@ export class AIController {
     }
 
     return targetMoves;
+  }
+
+  /**
+   * Find strategic blocks that open up pathways and access to new areas
+   */
+  findStrategicBlock(row, col) {
+    let bestBlock = null;
+    let bestScore = 0;
+
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (this.gameState.map[r][c] === TILE_BLOCK) {
+          const distance = Math.abs(row - r) + Math.abs(col - c);
+          if (distance > 8) continue; // Skip blocks too far away
+
+          let score = 0;
+          
+          // Score based on how many empty spaces this block connects to
+          const emptyNeighbors = this.countEmptyNeighbors(r, c);
+          score += emptyNeighbors * 5;
+
+          // Bonus for blocks that are chokepoints (blocking access to areas)
+          if (this.isChokepoint(r, c)) {
+            score += 10;
+          }
+
+          // Bonus for blocks near corners or edges (often block pathways)
+          if (r <= 2 || r >= ROWS - 3 || c <= 2 || c >= COLS - 3) {
+            score += 3;
+          }
+
+          // Penalty for distance (prefer closer blocks)
+          score -= distance * 0.5;
+
+          if (score > bestScore) {
+            bestScore = score;
+            bestBlock = { row: r, col: c, score };
+          }
+        }
+      }
+    }
+
+    return bestBlock;
+  }
+
+  /**
+   * Count empty neighbors around a position
+   */
+  countEmptyNeighbors(row, col) {
+    let count = 0;
+    const directions = [{ dr: -1, dc: 0 }, { dr: 1, dc: 0 }, { dr: 0, dc: -1 }, { dr: 0, dc: 1 }];
+
+    for (let dir of directions) {
+      const newRow = row + dir.dr;
+      const newCol = col + dir.dc;
+      
+      if (newRow >= 0 && newRow < ROWS && newCol >= 0 && newCol < COLS) {
+        if (this.gameState.map[newRow][newCol] === TILE_EMPTY) {
+          count++;
+        }
+      }
+    }
+
+    return count;
+  }
+
+  /**
+   * Check if a block is a chokepoint that blocks access to areas
+   */
+  isChokepoint(row, col) {
+    // Check if removing this block would connect two separate empty areas
+    const directions = [{ dr: -1, dc: 0 }, { dr: 1, dc: 0 }, { dr: 0, dc: -1 }, { dr: 0, dc: 1 }];
+    let emptyDirections = 0;
+    
+    for (let dir of directions) {
+      const newRow = row + dir.dr;
+      const newCol = col + dir.dc;
+      
+      if (newRow >= 0 && newRow < ROWS && newCol >= 0 && newCol < COLS) {
+        if (this.gameState.map[newRow][newCol] === TILE_EMPTY) {
+          emptyDirections++;
+        }
+      }
+    }
+
+    // A block is strategic if it has empty spaces on 2+ sides (connects areas)
+    return emptyDirections >= 2;
   }
 
   /**
