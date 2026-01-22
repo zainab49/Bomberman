@@ -997,7 +997,7 @@ body::after {
 
 .chat-message {
   margin-bottom: 0.8rem;
-  font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
+  font-family: 'Trebuchet MS', 'Georgia', serif;
   font-size: 0.9rem;
   line-height: 1.4;
 }
@@ -1034,7 +1034,7 @@ body::after {
   background: rgba(7, 20, 14, 0.95);
   border: 2px solid rgba(155, 244, 193, 0.25);
   color: var(--mist);
-  font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
+  font-family: 'Trebuchet MS', 'Georgia', serif;
   outline: none;
   transition: border-color 0.3s ease;
 }

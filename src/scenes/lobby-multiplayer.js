@@ -212,11 +212,6 @@ const LobbyScene = {
         parent: playerCard,
       });
 
-      create('div', {
-        classes: 'player-character',
-        text: `Character: ${player.character}`,
-        parent: playerCard,
-      });
 
       create('div', {
         classes: 'player-status',
