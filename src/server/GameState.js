@@ -25,6 +25,8 @@ export class GameState {
   addPlayer(playerId, nickname, character) {
     const { spawnRow, spawnCol } = this.getSpawnPosition(this.players.size);
     
+    console.log(`[Spawn Debug] Adding player ${playerId} (${nickname}) at spawn position (${spawnRow}, ${spawnCol}), player index: ${this.players.size}`);
+    
     const player = {
       id: playerId,
       nickname: nickname,
@@ -47,6 +49,7 @@ export class GameState {
     };
 
     this.players.set(playerId, player);
+    console.log(`[Spawn Debug] Player ${playerId} added at final position (${player.row}, ${player.col})`);
     return player;
   }
 

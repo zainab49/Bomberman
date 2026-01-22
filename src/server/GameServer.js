@@ -181,8 +181,12 @@ export class GameServer {
    * Start game
    */
   startGame() {
+    console.log(`[Game Start Debug] Starting game with ${this.gameState.players.size} human players`);
+    
     // Add AI players to fill up to 4 total players
     this.addAIPlayers();
+    
+    console.log(`[Game Start Debug] After adding AI: ${this.gameState.players.size} total players`);
     
     // Debug: Log all player states for verification
     this.logPlayerStates();
@@ -191,6 +195,9 @@ export class GameServer {
     this.isRunning = true;
     this.gameState.resetNonce = this.resetNonce;
     console.log(`[Server] Game started with ${this.gameState.players.size} players`);
+    
+    // Send game state to all clients to ensure they see all players including AI
+    this.broadcastMessage('gameState', this.gameState.getState());
     this.broadcastMessage('gameStart', {});
     this.gameLoop();
   }
@@ -199,14 +206,18 @@ export class GameServer {
    * Add AI players to reach desired player count (called when game starts)
    */
   addAIPlayers() {
-    const targetPlayerCount = 3; // 1 human + 2 AI for testing
+    const targetPlayerCount = 4; // Always fill up to 4 players total
     const currentPlayers = this.gameState.players.size;
     const aiCharacters = ['frost', 'sage', 'ninja']; // Different characters for AI
+    
+    console.log(`[AI Debug] Current players: ${currentPlayers}, Target: ${targetPlayerCount}`);
     
     for (let i = currentPlayers; i < targetPlayerCount && i < this.maxPlayers; i++) {
       const aiId = -1000 - i; // Use negative IDs for AI players
       const aiNickname = `AI_${i}`;
       const aiCharacter = aiCharacters[i % aiCharacters.length];
+      
+      console.log(`[AI Debug] Creating AI player: ${aiNickname} with ID ${aiId}`);
       
       // Add AI player to game state only (not to lobby clients)
       const aiPlayer = this.gameState.addPlayer(aiId, aiNickname, aiCharacter);
@@ -215,8 +226,10 @@ export class GameServer {
       aiPlayer.isAI = true;
       this.initializeAIState(aiPlayer);
       
-      console.log(`[Server] Added AI player: ${aiNickname} (${aiCharacter}) - Game-only`);
+      console.log(`[Server] Added AI player: ${aiNickname} (${aiCharacter}) at position (${aiPlayer.row}, ${aiPlayer.col}) - Game-only`);
     }
+    
+    console.log(`[AI Debug] Total players after adding AI: ${this.gameState.players.size}`);
   }
 
   /**

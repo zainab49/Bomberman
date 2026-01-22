@@ -87,13 +87,20 @@ export class AIController {
     let chosenDirection;
     
     if (inDanger) {
-      // Emergency: prioritize escape moves
+      // Emergency: prioritize escape moves but be more aggressive
       const escapeMoves = this.getEscapeMoves(player, validMoves);
       chosenDirection = this.chooseBestEscapeMove(escapeMoves.length > 0 ? escapeMoves : validMoves, player);
     } else {
-      // Normal: explore or find targets
+      // Normal: prioritize hunting other players over safe exploration
+      const huntMoves = this.getHuntMoves(player, validMoves);
       const targetMoves = this.getTargetMoves(player, validMoves);
-      chosenDirection = this.chooseRandomDirection(targetMoves.length > 0 ? targetMoves : validMoves);
+      
+      // Prioritize hunting enemies if any are nearby
+      if (huntMoves.length > 0) {
+        chosenDirection = this.chooseBestHuntMove(huntMoves, player);
+      } else {
+        chosenDirection = this.chooseRandomDirection(targetMoves.length > 0 ? targetMoves : validMoves);
+      }
     }
     
     player.aiState.currentDirection = chosenDirection;
@@ -295,27 +302,27 @@ export class AIController {
     const alivePlayers = Array.from(this.gameState.players.values()).filter(p => p.lives > 0).length;
     const hasAdjacentBlocks = this.countAdjacentBlocks(player.row, player.col) > 0;
     
-    // More conservative thresholds - only place bombs with clear strategic value
+    // More aggressive thresholds - place bombs more frequently
     let threshold;
     if (alivePlayers <= 2) {
-      threshold = hasAdjacentBlocks ? 5 : 10; // High value needed when few players left
+      threshold = hasAdjacentBlocks ? 2 : 5; // Very aggressive endgame
     } else if (alivePlayers <= 3) {
-      threshold = hasAdjacentBlocks ? 8 : 15; // Moderate aggressiveness  
+      threshold = hasAdjacentBlocks ? 3 : 8; // Aggressive mid-game  
     } else {
-      threshold = hasAdjacentBlocks ? 10 : 20; // Conservative early game
+      threshold = hasAdjacentBlocks ? 5 : 12; // Moderate early game
     }
 
-    // Factor in player's power-ups - more bombs = slightly more aggressive
+    // Factor in player's power-ups - more bombs = more aggressive
     if (player.maxBombs >= 2) {
-      threshold -= 2; // Slightly more aggressive with extra bomb capacity
+      threshold -= 3; // Much more aggressive with extra bomb capacity
     }
     if (player.maxBombs >= 3) {
-      threshold -= 3; // More aggressive with multiple bombs
+      threshold -= 4; // Extremely aggressive with multiple bombs
     }
     
     console.log(`[AI Debug] Player ${player.id} threshold: ${threshold}, hasAdjacentBlocks: ${hasAdjacentBlocks}, alivePlayers: ${alivePlayers}, maxBombs: ${player.maxBombs}`);
     
-    return Math.max(5, threshold); // Minimum threshold of 5 to ensure strategic play
+    return Math.max(2, threshold); // Minimum threshold of 2 for aggressive play
   }
 
   /**
@@ -648,23 +655,28 @@ export class AIController {
   }
 
   /**
-   * Get moves toward interesting targets (destructible blocks and power-ups)
+   * Get moves toward interesting targets (players, power-ups, and destructible blocks)
    */
   getTargetMoves(player, validMoves) {
     const targetMoves = [];
     const currentRow = player.row;
     const currentCol = player.col;
 
-    // Priority 1: Find nearest power-up (high priority)
-    const nearestPowerup = this.findNearestPowerup(currentRow, currentCol);
-    let primaryTarget = nearestPowerup;
+    // Priority 1: Find nearest enemy player (highest priority)
+    const nearestEnemy = this.findNearestEnemy(currentRow, currentCol, player.id);
+    let primaryTarget = nearestEnemy;
 
-    // Priority 2: Find strategic blocks to destroy (blocks that open paths)
+    // Priority 2: Find nearest power-up (high priority)
+    if (!primaryTarget) {
+      primaryTarget = this.findNearestPowerup(currentRow, currentCol);
+    }
+
+    // Priority 3: Find strategic blocks to destroy (blocks that open paths)
     if (!primaryTarget) {
       primaryTarget = this.findStrategicBlock(currentRow, currentCol);
     }
 
-    // Priority 3: Find any destructible block as fallback
+    // Priority 4: Find any destructible block as fallback
     if (!primaryTarget) {
       primaryTarget = this.findNearestDestructibleBlock(currentRow, currentCol);
     }
@@ -694,6 +706,56 @@ export class AIController {
     }
 
     return targetMoves;
+  }
+
+  /**
+   * Get moves that actively hunt other players
+   */
+  getHuntMoves(player, validMoves) {
+    const huntMoves = [];
+    const currentRow = player.row;
+    const currentCol = player.col;
+
+    // Find nearest enemy within hunting range (6 tiles)
+    const nearestEnemy = this.findNearestEnemy(currentRow, currentCol, player.id, 6);
+    if (!nearestEnemy) {
+      return []; // No nearby enemies to hunt
+    }
+
+    // Get moves that bring us closer to the enemy
+    for (const direction of validMoves) {
+      let targetRow = currentRow;
+      let targetCol = currentCol;
+
+      switch (direction) {
+        case 'up': targetRow--; break;
+        case 'down': targetRow++; break;
+        case 'left': targetCol--; break;
+        case 'right': targetCol++; break;
+      }
+
+      // Check if this move brings us closer to the enemy
+      const currentDistance = Math.abs(currentRow - nearestEnemy.row) + Math.abs(currentCol - nearestEnemy.col);
+      const newDistance = Math.abs(targetRow - nearestEnemy.row) + Math.abs(targetCol - nearestEnemy.col);
+      
+      if (newDistance < currentDistance) {
+        huntMoves.push(direction);
+      }
+    }
+
+    return huntMoves;
+  }
+
+  /**
+   * Choose the best hunting move (move that gets closest to enemy)
+   */
+  chooseBestHuntMove(huntMoves, player) {
+    if (huntMoves.length === 0) return null;
+    if (huntMoves.length === 1) return huntMoves[0];
+
+    // For now, just pick randomly from valid hunt moves
+    // Could be enhanced to pick the most strategic hunting move
+    return huntMoves[Math.floor(Math.random() * huntMoves.length)];
   }
 
   /**
@@ -864,6 +926,26 @@ export class AIController {
     // Set the target (this triggers the existing movement system)
     player.targetRow = targetRow;
     player.targetCol = targetCol;
+  }
+
+  /**
+   * Find nearest enemy player
+   */
+  findNearestEnemy(row, col, playerId, maxDistance = Infinity) {
+    let nearest = null;
+    let minDistance = Infinity;
+
+    for (const [id, enemyPlayer] of this.gameState.players.entries()) {
+      if (id !== playerId && enemyPlayer.isAlive) {
+        const distance = Math.abs(row - enemyPlayer.row) + Math.abs(col - enemyPlayer.col);
+        if (distance < minDistance && distance <= maxDistance) {
+          minDistance = distance;
+          nearest = { row: enemyPlayer.row, col: enemyPlayer.col, id: enemyPlayer.id, distance };
+        }
+      }
+    }
+
+    return nearest;
   }
 
   /**
