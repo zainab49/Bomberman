@@ -17,6 +17,7 @@ export class GameServer {
     this.inLobby = true;
     this.MIN_PLAYERS_TO_START = 1; // Allow single player with AI
     this.hostId = null;
+    this.roomCode = null;
     this.resetNonce = 0;
   }
 
@@ -64,7 +65,7 @@ export class GameServer {
 
     switch (type) {
       case 'join':
-        this.playerJoin(playerId, payload.nickname, payload.character);
+        this.playerJoin(playerId, payload.nickname, payload.character, payload.roomCode);
         break;
       case 'setReady':
         this.setPlayerReady(playerId, payload.ready);
@@ -92,7 +93,16 @@ export class GameServer {
   /**
    * Handle player join
    */
-  playerJoin(playerId, nickname, character) {
+  playerJoin(playerId, nickname, character, roomCode) {
+    if (!this.isValidJoinCode(roomCode)) {
+      const ws = this.clients.get(playerId)?.ws;
+      if (ws && ws.readyState === 1) {
+        ws.send(JSON.stringify({ type: 'error', payload: { message: 'Invalid room code.' } }));
+        ws.close();
+      }
+      return;
+    }
+
     if (this.gameState.players.size >= this.maxPlayers) {
       console.log(`[Server] Game full, rejecting Player ${playerId}`);
       const ws = this.clients.get(playerId)?.ws;
@@ -114,6 +124,9 @@ export class GameServer {
 
     if (this.hostId === null) {
       this.hostId = playerId;
+      if (!this.roomCode) {
+        this.roomCode = this.generateRoomCode();
+      }
       this.broadcastHost();
     }
 
@@ -123,7 +136,7 @@ export class GameServer {
       // Send confirmation
       ws.send(JSON.stringify({
         type: 'joinSuccess',
-        payload: { playerId, player },
+        payload: { playerId, player, roomCode: this.roomCode },
       }));
 
       // Broadcast updated lobby state
@@ -303,7 +316,10 @@ export class GameServer {
         ready: this.clients.get(p.id)?.ready || false,
       }));
 
-    const message = JSON.stringify({ type: 'lobbyState', payload: { players, hostId: this.hostId } });
+    const message = JSON.stringify({
+      type: 'lobbyState',
+      payload: { players, hostId: this.hostId, roomCode: this.roomCode },
+    });
 
     for (const [, client] of this.clients) {
       if (client.ws && client.ws.readyState === 1) {
@@ -409,6 +425,7 @@ export class GameServer {
     }
     if (this.clients.size === 0) {
       this.hostId = null;
+      this.roomCode = null;
       return;
     }
     this.hostId = this.clients.keys().next().value;
@@ -484,5 +501,25 @@ export class GameServer {
       system: true,
       ts: Date.now(),
     });
+  }
+
+  generateRoomCode() {
+    const min = 100000;
+    const max = 999999;
+    return String(Math.floor(Math.random() * (max - min + 1)) + min);
+  }
+
+  isValidJoinCode(roomCode) {
+    if (this.hostId === null || !this.roomCode) {
+      return true;
+    }
+    const code = typeof roomCode === 'string' ? roomCode.trim() : '';
+    if (!code) {
+      return false;
+    }
+    if (!/^\d{6}$/.test(code)) {
+      return false;
+    }
+    return code === this.roomCode;
   }
 }

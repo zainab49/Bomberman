@@ -2,7 +2,7 @@ import { getRoot, clear, create } from '../framework/dom.js';
 import { setScene } from '../framework/state.js';
 import { networkClient } from '../framework/network.js';
 import GameSceneMultiplayer from './game-multiplayer.js';
-import NicknameScene, { playerCharacter, playerNickname } from './nickname.js';
+import NicknameScene, { playerCharacter, playerNickname, playerRoomCode } from './nickname.js';
 
 const LobbyScene = {
   players: [],
@@ -10,6 +10,7 @@ const LobbyScene = {
   gameState: null,
   lastChatSentAt: 0,
   lastChatSentMessage: '',
+  roomCode: '',
   
   // Timer state
   lobbyStartTime: 0,        // When players first entered lobby
@@ -43,6 +44,7 @@ const LobbyScene = {
     networkClient.send('join', {
       nickname: playerNickname,
       character: playerCharacter,
+      roomCode: playerRoomCode,
     });
   },
 
@@ -50,12 +52,20 @@ const LobbyScene = {
     networkClient.on('joinSuccess', (payload) => {
       console.log('[Lobby] Join successful:', payload);
       this.gameState = payload;
+      if (payload?.roomCode) {
+        this.roomCode = payload.roomCode;
+        this.updateRoomCodeDisplay();
+      }
     });
 
     networkClient.on('lobbyState', (payload) => {
       console.log('[Lobby] Received lobby state:', payload);
       this.players = payload.players || [];
+      if (payload?.roomCode) {
+        this.roomCode = payload.roomCode;
+      }
       this.updatePlayersDisplay();
+      this.updateRoomCodeDisplay();
     });
 
     // Note: We ignore 'gameStart' from server - lobby timer controls when game starts
@@ -107,6 +117,12 @@ const LobbyScene = {
     this.statusDisplay = create('p', {
       text: 'Waiting for players...',
       classes: 'lobby-subtitle',
+      parent: header,
+    });
+
+    this.roomCodeDisplay = create('div', {
+      text: 'Room Code: ----',
+      classes: 'lobby-room-code',
       parent: header,
     });
 
@@ -222,6 +238,12 @@ const LobbyScene = {
 
     // Update status based on phase
     this.updateLobbyStatus();
+  },
+
+  updateRoomCodeDisplay() {
+    if (!this.roomCodeDisplay) return;
+    const codeText = this.roomCode ? this.roomCode : '----';
+    this.roomCodeDisplay.textContent = `Room Code: ${codeText}`;
   },
 
   updateLobbyStatus() {
