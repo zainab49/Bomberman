@@ -727,6 +727,7 @@ body::after {
   min-height: 100vh;
   padding: 20px;
   background: transparent;
+  font-family: 'Trebuchet MS', 'Georgia', serif;
 }
 
 .lobby-header {
@@ -743,7 +744,7 @@ body::after {
     6px 6px 0px rgba(155, 244, 193, 0.2);
   margin-bottom: 0.5rem;
   letter-spacing: 3px;
-  font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
+  font-family: 'Trebuchet MS', 'Georgia', serif;
   text-transform: uppercase;
 }
 
@@ -754,6 +755,7 @@ body::after {
   text-transform: uppercase;
   letter-spacing: 2px;
   text-shadow: 2px 2px 0px var(--ink);
+  font-family: 'Trebuchet MS', 'Georgia', serif;
 }
 
 .lobby-room-code {
@@ -764,6 +766,7 @@ body::after {
   text-transform: uppercase;
   letter-spacing: 3px;
   text-shadow: 2px 2px 0px var(--ink);
+  font-family: 'Trebuchet MS', 'Georgia', serif;
 }
 
 .lobby-content {
@@ -829,6 +832,57 @@ body::after {
   grid-template-columns: repeat(2, 1fr);
   gap: 1rem;
   margin-bottom: 2rem;
+}
+
+.player-card {
+  background: transparent;
+  border: none;
+  padding: 0.5rem;
+  text-align: center;
+  transition: all 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 140px;
+}
+
+.player-card.ready {
+  border: none;
+  box-shadow: none;
+}
+
+.player-card.not-ready {
+  border: none;
+}
+
+.player-avatar {
+  width: 56px;
+  height: 56px;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  background-size: 256px 256px;
+  image-rendering: pixelated;
+  border: none;
+  box-shadow: none;
+  background-color: transparent;
+}
+
+.player-name {
+  font-size: 1.05rem;
+  color: var(--fae-bloom);
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-family: 'Trebuchet MS', 'Georgia', serif;
+}
+
+.player-character {
+  font-size: 0.9rem;
+  color: var(--mist);
+  text-transform: capitalize;
+  letter-spacing: 1px;
+  font-family: 'Trebuchet MS', 'Georgia', serif;
 }
 
 .player-slot {

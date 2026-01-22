@@ -202,6 +202,11 @@ const LobbyScene = {
       });
 
       create('div', {
+        classes: ['player-avatar', 'character-preview', `character-${player.character}`],
+        parent: playerCard,
+      });
+
+      create('div', {
         classes: 'player-name',
         text: player.nickname,
         parent: playerCard,
