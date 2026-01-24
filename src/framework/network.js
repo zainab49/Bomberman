@@ -1,6 +1,8 @@
 /**
  * Network client for WebSocket communication with server
  */
+import { profiler, profileNetworking } from './profiler.js';
+
 export class NetworkClient {
   constructor() {
     this.ws = null;
@@ -28,12 +30,14 @@ export class NetworkClient {
       };
 
       this.ws.onmessage = (event) => {
-        try {
-          const message = JSON.parse(event.data);
-          this.handleMessage(message);
-        } catch (err) {
-          console.error('[Network] Failed to parse message:', err);
-        }
+        profileNetworking('message-receive', () => {
+          try {
+            const message = JSON.parse(event.data);
+            this.handleMessage(message);
+          } catch (err) {
+            console.error('[Network] Failed to parse message:', err);
+          }
+        });
       };
 
       this.ws.onerror = (error) => {
@@ -58,14 +62,18 @@ export class NetworkClient {
       return;
     }
 
-    const message = JSON.stringify({ type, payload });
-    this.ws.send(message);
+    profileNetworking('message-send', () => {
+      const message = JSON.stringify({ type, payload });
+      this.ws.send(message);
+    });
   }
 
   /**
    * Handle incoming message
    */
   handleMessage(message) {
+    profiler.startTiming('message-handle');
+    
     const { type, payload } = message;
     // Only log important messages, not gameState spam
     if (type !== 'gameState') {
@@ -82,6 +90,8 @@ export class NetworkClient {
     if (handler) {
       handler(payload);
     }
+    
+    profiler.endTiming('message-handle');
   }
 
   /**

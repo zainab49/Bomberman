@@ -1,4 +1,5 @@
 import { getScene } from "./state.js";
+import { profiler, profileRender, profileUpdate } from "./profiler.js";
 
 let lastTime = 0;
 let fpsCounter = null;
@@ -155,13 +156,21 @@ function gameLoop(timestamp) {
   const dt = (timestamp - lastTime) / 1000;
   lastTime = timestamp;
   
-  // Update FPS counter
+  // Update FPS counter and track memory
   updateFpsDisplay(timestamp);
+  profiler.trackMemory(timestamp);
 
   const scene = getScene();
   if (scene) {
-    if (scene.update) scene.update(dt);
-    if (scene.render) scene.render();
+    // Profile scene update
+    if (scene.update) {
+      profileUpdate(() => scene.update(dt));
+    }
+    
+    // Profile scene render
+    if (scene.render) {
+      profileRender(() => scene.render());
+    }
   }
 
   requestAnimationFrame(gameLoop);
