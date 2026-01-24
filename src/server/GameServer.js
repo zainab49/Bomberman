@@ -21,6 +21,30 @@ export class GameServer {
     this.resetNonce = 0;
     this.gameMode = 'multiplayer'; // 'solo' or 'multiplayer'
     this.matchType = 'normal'; // 'normal' or 'teams'
+    
+    // Advanced tick rate optimization
+    this.tickOptimizer = {
+      targetFrameTime: 1000 / this.gameTickRate,
+      tickBuffer: new Array(120).fill(0), // 2 seconds of history at 60fps
+      bufferIndex: 0,
+      averageTickTime: 0,
+      lastOptimizationCheck: 0,
+      adaptiveMode: false,
+      skipFrames: 0,
+      loadFactor: 0,
+      priorityUpdates: [],
+      lowPriorityTasks: []
+    };
+    
+    // Performance monitoring
+    this.performanceMetrics = {
+      totalTicks: 0,
+      droppedFrames: 0,
+      averageCpuUsage: 0,
+      peakMemoryUsage: 0,
+      networkLatency: new Map(), // playerId -> latency
+      lastGCTime: 0
+    };
   }
 
   /**
@@ -394,107 +418,316 @@ export class GameServer {
   }
 
   /**
-   * Main game loop with high-precision timing
+   * Optimized game loop with adaptive tick rate and load balancing
    */
   gameLoop() {
-    const targetFrameTime = 1000 / this.gameTickRate; // 16.67ms for 60 FPS
-    let lastTickTime = process.hrtime.bigint();
+    const optimizer = this.tickOptimizer;
+    const metrics = this.performanceMetrics;
     let frameCount = 0;
-    let lastFpsLog = Date.now();
-    let tickTimes = [];
+    let lastPerformanceLog = Date.now();
+    let nextGCCheck = Date.now() + 5000; // Check GC every 5 seconds
     
     const tick = () => {
       if (!this.isRunning) return;
       
       const tickStart = process.hrtime.bigint();
       const dt = 1 / this.gameTickRate;
+      metrics.totalTicks++;
       
       try {
-        // Update AI behavior
-        this.aiController.updateAllAI(dt);
-
-        // Update player movement
-        for (const [playerId] of this.gameState.players) {
-          this.gameState.updatePlayerMovement(playerId, dt);
-        }
-
-        // Update bombs
-        this.gameState.updateBombs(dt);
-
-        // Update explosions
-        this.gameState.updateExplosions(dt);
-
-        // Update respawns
-        this.gameState.updateRespawns(dt);
-
-        // Check powerup collection
-        this.gameState.checkPowerupCollection();
-
-        // Check win condition
-        if (this.matchType === 'teams') {
-          const teamWinner = this.getTeamWinner();
-          if (teamWinner) {
-            this.broadcastMessage('gameOver', { winner: `Team ${teamWinner}` });
-            this.stopGame();
-            return;
-          }
-        } else {
-          const aliveCount = Array.from(this.gameState.players.values()).filter(p => p.lives > 0).length;
-          if (aliveCount <= 1) {
-            const winner = this.gameState.getWinner();
-            if (winner) {
-              this.broadcastMessage('gameOver', { winner: winner.nickname });
-              this.stopGame();
-              return;
-            }
-          }
-        }
-
-        // Broadcast state to all clients (limit to 30fps to reduce network load)
+        // Adaptive load balancing - prioritize critical updates
+        this.executeFrameUpdates(dt, frameCount);
+        
+        // Execute high-priority updates every frame
+        this.executePriorityUpdates(dt);
+        
+        // Execute low-priority updates on alternate frames
         if (frameCount % 2 === 0) {
-          this.broadcastGameState();
+          this.executeLowPriorityUpdates(dt);
         }
+        
+        // Game state broadcasting (adaptive frequency)
+        this.adaptiveBroadcast(frameCount);
         
       } catch (err) {
         console.error('[Server] Game loop error:', err);
       }
       
       const tickEnd = process.hrtime.bigint();
-      const tickDuration = Number(tickEnd - tickStart) / 1000000; // Convert to ms
+      const tickDuration = Number(tickEnd - tickStart) / 1000000;
       
-      // Track performance
-      tickTimes.push(tickDuration);
-      if (tickTimes.length > 60) {
-        tickTimes.shift();
-      }
+      // Update performance tracking
+      this.updatePerformanceMetrics(tickDuration, frameCount);
       
       frameCount++;
       
-      // Log performance every 5 seconds
-      if (Date.now() - lastFpsLog > 5000) {
-        const avgTickTime = tickTimes.reduce((a, b) => a + b, 0) / tickTimes.length;
-        const maxTickTime = Math.max(...tickTimes);
-        console.log(`[Server Performance] Avg: ${avgTickTime.toFixed(2)}ms, Max: ${maxTickTime.toFixed(2)}ms, Target: ${targetFrameTime.toFixed(2)}ms`);
-        lastFpsLog = Date.now();
+      // Performance logging every 10 seconds
+      if (Date.now() - lastPerformanceLog > 10000) {
+        this.logPerformanceMetrics();
+        lastPerformanceLog = Date.now();
       }
       
-      // High-precision timing for next tick
-      const nextTickTime = tickStart + BigInt(Math.round(targetFrameTime * 1000000)); // Convert to nanoseconds
-      const now = process.hrtime.bigint();
-      const delay = Math.max(0, Number(nextTickTime - now) / 1000000); // Convert back to ms
-      
-      if (delay > 0) {
-        setTimeout(tick, delay);
-      } else {
-        // If we're behind, schedule immediately but warn
-        if (tickDuration > targetFrameTime * 1.5) {
-          console.warn(`[Server] Slow tick: ${tickDuration.toFixed(2)}ms (target: ${targetFrameTime.toFixed(2)}ms)`);
-        }
-        setImmediate(tick);
+      // Garbage collection hint
+      if (Date.now() > nextGCCheck) {
+        this.optimizeMemory();
+        nextGCCheck = Date.now() + 5000;
       }
+      
+      // Adaptive timing for next tick
+      this.scheduleNextTick(tick, tickDuration, tickStart);
     };
 
     tick();
+  }
+  
+  /**
+   * Execute frame-critical updates
+   */
+  executeFrameUpdates(dt, frameCount) {
+    // Critical updates that must happen every frame
+    
+    // Update AI behavior (can be optimized)
+    if (frameCount % 2 === 0 || this.tickOptimizer.adaptiveMode) {
+      this.aiController.updateAllAI(dt);
+    }
+
+    // Update player movement (critical - every frame)
+    for (const [playerId] of this.gameState.players) {
+      this.gameState.updatePlayerMovement(playerId, dt);
+    }
+
+    // Update bombs (critical timing)
+    this.gameState.updateBombs(dt);
+
+    // Update explosions (critical timing)
+    this.gameState.updateExplosions(dt);
+  }
+  
+  /**
+   * Execute high-priority updates
+   */
+  executePriorityUpdates(dt) {
+    // Updates that affect gameplay but can tolerate slight delays
+    
+    // Update respawns
+    this.gameState.updateRespawns(dt);
+
+    // Check powerup collection
+    this.gameState.checkPowerupCollection();
+
+    // Check win condition (important but not every frame)
+    this.checkWinCondition();
+  }
+  
+  /**
+   * Execute low-priority updates
+   */
+  executeLowPriorityUpdates(dt) {
+    // Non-critical updates that can run at lower frequency
+    
+    // Performance metrics collection
+    this.collectDetailedMetrics();
+    
+    // Client connection health checks
+    this.checkClientConnections();
+  }
+  
+  /**
+   * Adaptive broadcasting based on server performance
+   */
+  adaptiveBroadcast(frameCount) {
+    const optimizer = this.tickOptimizer;
+    
+    // Adaptive broadcast frequency based on performance
+    let broadcastFrequency = 2; // Default: every 2nd frame (30fps)
+    
+    if (optimizer.loadFactor > 0.8) {
+      broadcastFrequency = 4; // High load: 15fps
+    } else if (optimizer.loadFactor > 0.6) {
+      broadcastFrequency = 3; // Medium load: 20fps
+    } else if (optimizer.loadFactor < 0.3) {
+      broadcastFrequency = 1; // Low load: 60fps
+    }
+    
+    if (frameCount % broadcastFrequency === 0) {
+      this.broadcastGameState();
+    }
+  }
+  
+  /**
+   * Check win conditions (separated for optimization)
+   */
+  checkWinCondition() {
+    if (this.matchType === 'teams') {
+      const teamWinner = this.getTeamWinner();
+      if (teamWinner) {
+        this.broadcastMessage('gameOver', { winner: `Team ${teamWinner}` });
+        this.stopGame();
+        return true;
+      }
+    } else {
+      const aliveCount = Array.from(this.gameState.players.values()).filter(p => p.lives > 0).length;
+      if (aliveCount <= 1) {
+        const winner = this.gameState.getWinner();
+        if (winner) {
+          this.broadcastMessage('gameOver', { winner: winner.nickname });
+          this.stopGame();
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+  
+  /**
+   * Update performance metrics and adaptive behavior
+   */
+  updatePerformanceMetrics(tickDuration, frameCount) {
+    const optimizer = this.tickOptimizer;
+    const metrics = this.performanceMetrics;
+    
+    // Update tick time buffer
+    optimizer.tickBuffer[optimizer.bufferIndex] = tickDuration;
+    optimizer.bufferIndex = (optimizer.bufferIndex + 1) % optimizer.tickBuffer.length;
+    
+    // Calculate running average
+    const validTicks = optimizer.tickBuffer.filter(t => t > 0);
+    optimizer.averageTickTime = validTicks.reduce((a, b) => a + b, 0) / validTicks.length;
+    
+    // Calculate load factor (0-1, where 1 = at target frame time)
+    optimizer.loadFactor = Math.min(1, optimizer.averageTickTime / optimizer.targetFrameTime);
+    
+    // Enable adaptive mode if consistently over budget
+    if (frameCount % 60 === 0) { // Check every second
+      const recentOverbudget = optimizer.tickBuffer
+        .slice(-60)
+        .filter(t => t > optimizer.targetFrameTime * 1.2).length;
+      
+      optimizer.adaptiveMode = recentOverbudget > 10; // >10 frames over budget in last second
+      
+      if (optimizer.adaptiveMode && !this._wasAdaptive) {
+        console.warn(`[Server] Enabling adaptive mode - load factor: ${optimizer.loadFactor.toFixed(2)}`);
+        this._wasAdaptive = true;
+      } else if (!optimizer.adaptiveMode && this._wasAdaptive) {
+        console.log(`[Server] Disabling adaptive mode - performance recovered`);
+        this._wasAdaptive = false;
+      }
+    }
+    
+    // Track dropped frames
+    if (tickDuration > optimizer.targetFrameTime * 1.5) {
+      metrics.droppedFrames++;
+    }
+  }
+  
+  /**
+   * Schedule next tick with high-precision adaptive timing
+   */
+  scheduleNextTick(tick, tickDuration, tickStart) {
+    const optimizer = this.tickOptimizer;
+    
+    // Calculate ideal next tick time
+    const targetNext = tickStart + BigInt(Math.round(optimizer.targetFrameTime * 1000000));
+    const now = process.hrtime.bigint();
+    const delay = Math.max(0, Number(targetNext - now) / 1000000);
+    
+    // Adaptive scheduling
+    if (optimizer.adaptiveMode && tickDuration > optimizer.targetFrameTime) {
+      // If we're running slow, use setImmediate for next frame
+      setImmediate(tick);
+    } else if (delay < 1) {
+      // Very small delay - use setImmediate
+      setImmediate(tick);
+    } else if (delay > optimizer.targetFrameTime) {
+      // Large delay - something is wrong, schedule for next frame time
+      setTimeout(tick, optimizer.targetFrameTime);
+    } else {
+      // Normal delay - use precise setTimeout
+      setTimeout(tick, delay);
+    }
+  }
+  
+  /**
+   * Collect detailed performance metrics
+   */
+  collectDetailedMetrics() {
+    const metrics = this.performanceMetrics;
+    
+    // Memory usage
+    if (process.memoryUsage) {
+      const memUsage = process.memoryUsage();
+      metrics.peakMemoryUsage = Math.max(metrics.peakMemoryUsage, memUsage.heapUsed);
+    }
+  }
+  
+  /**
+   * Check client connection health
+   */
+  checkClientConnections() {
+    const now = Date.now();
+    
+    for (const [playerId, client] of this.clients) {
+      if (client.ws && client.ws.readyState !== 1) {
+        console.warn(`[Server] Detected disconnected client: Player ${playerId}`);
+        this.handleDisconnection(playerId);
+      }
+    }
+  }
+  
+  /**
+   * Optimize memory usage
+   */
+  optimizeMemory() {
+    const metrics = this.performanceMetrics;
+    
+    // Trigger garbage collection hint (Node.js specific)
+    if (global.gc && Date.now() - metrics.lastGCTime > 10000) {
+      try {
+        global.gc();
+        metrics.lastGCTime = Date.now();
+        console.log('[Server] Manual garbage collection triggered');
+      } catch (err) {
+        // GC not available
+      }
+    }
+    
+    // Clear old performance data
+    if (metrics.totalTicks % 3600 === 0) { // Every hour
+      this.resetPerformanceMetrics();
+    }
+  }
+  
+  /**
+   * Log comprehensive performance metrics
+   */
+  logPerformanceMetrics() {
+    const optimizer = this.tickOptimizer;
+    const metrics = this.performanceMetrics;
+    
+    const memUsage = process.memoryUsage();
+    const dropRate = (metrics.droppedFrames / metrics.totalTicks) * 100;
+    
+    console.log('\n=== SERVER PERFORMANCE METRICS ===');
+    console.log(`Avg Tick Time: ${optimizer.averageTickTime.toFixed(2)}ms (target: ${optimizer.targetFrameTime.toFixed(2)}ms)`);
+    console.log(`Load Factor: ${(optimizer.loadFactor * 100).toFixed(1)}%`);
+    console.log(`Dropped Frames: ${metrics.droppedFrames} (${dropRate.toFixed(2)}%)`);
+    console.log(`Total Ticks: ${metrics.totalTicks}`);
+    console.log(`Memory: ${(memUsage.heapUsed / 1024 / 1024).toFixed(2)}MB / ${(memUsage.heapTotal / 1024 / 1024).toFixed(2)}MB`);
+    console.log(`Adaptive Mode: ${optimizer.adaptiveMode ? 'ENABLED' : 'disabled'}`);
+    console.log(`Connected Clients: ${this.clients.size}`);
+    console.log('=====================================\n');
+  }
+  
+  /**
+   * Reset performance metrics
+   */
+  resetPerformanceMetrics() {
+    this.performanceMetrics.totalTicks = 0;
+    this.performanceMetrics.droppedFrames = 0;
+    this.performanceMetrics.peakMemoryUsage = 0;
+    this.tickOptimizer.tickBuffer.fill(0);
+    this.tickOptimizer.bufferIndex = 0;
+    console.log('[Server] Performance metrics reset');
   }
 
   /**
