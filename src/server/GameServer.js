@@ -45,11 +45,257 @@ export class GameServer {
       networkLatency: new Map(), // playerId -> latency
       lastGCTime: 0
     };
+    
+    // Anti-cheat and validation system
+    this.antiCheat = {
+      playerActions: new Map(), // playerId -> { lastMoveTime, lastBombTime, moveCount, violations }
+      maxMovesPerSecond: 10, // Reasonable limit for human players
+      maxBombsPerSecond: 2,
+      moveSpeedLimit: 4, // tiles per second (slightly above normal speed)
+      violationThreshold: 5,
+      bannedPlayers: new Set(),
+      sequenceNumbers: new Map(), // playerId -> expectedSequence
+      positionHistory: new Map() // playerId -> [{pos, timestamp}]
+    };
   }
 
   /**
-   * Handle new player connection
+   * Initialize anti-cheat tracking for a player
    */
+  initializeAntiCheat(playerId) {
+    this.antiCheat.playerActions.set(playerId, {
+      lastMoveTime: 0,
+      lastBombTime: 0,
+      moveCount: 0,
+      bombCount: 0,
+      violations: 0,
+      windowStart: Date.now()
+    });
+    this.antiCheat.sequenceNumbers.set(playerId, 0);
+    this.antiCheat.positionHistory.set(playerId, []);
+  }
+
+  /**
+   * Validate move action for anti-cheat
+   */
+  validateMoveAction(playerId, direction, clientTimestamp = null) {
+    // Check if player is banned
+    if (this.antiCheat.bannedPlayers.has(playerId)) {
+      console.warn(`[Anti-cheat] Blocked action from banned player ${playerId}`);
+      return false;
+    }
+
+    const playerData = this.antiCheat.playerActions.get(playerId);
+    if (!playerData) {
+      this.initializeAntiCheat(playerId);
+      return this.validateMoveAction(playerId, direction, clientTimestamp);
+    }
+
+    const now = Date.now();
+    const timeDelta = now - playerData.lastMoveTime;
+
+    // Rate limiting: prevent move spam
+    if (timeDelta < (1000 / this.antiCheat.maxMovesPerSecond)) {
+      playerData.violations++;
+      console.warn(`[Anti-cheat] Player ${playerId} moving too fast: ${timeDelta}ms between moves`);
+      
+      if (playerData.violations >= this.antiCheat.violationThreshold) {
+        this.banPlayer(playerId, 'Move spam detected');
+        return false;
+      }
+      return false;
+    }
+
+    // Sliding window move count tracking
+    if (now - playerData.windowStart > 1000) {
+      playerData.moveCount = 0;
+      playerData.windowStart = now;
+    }
+
+    playerData.moveCount++;
+    if (playerData.moveCount > this.antiCheat.maxMovesPerSecond) {
+      playerData.violations++;
+      console.warn(`[Anti-cheat] Player ${playerId} exceeded move limit: ${playerData.moveCount} moves/sec`);
+      
+      if (playerData.violations >= this.antiCheat.violationThreshold) {
+        this.banPlayer(playerId, 'Excessive move rate');
+        return false;
+      }
+      return false;
+    }
+
+    // Position validation
+    if (!this.validatePlayerPosition(playerId, direction)) {
+      playerData.violations++;
+      console.warn(`[Anti-cheat] Player ${playerId} attempted invalid position`);
+      
+      if (playerData.violations >= this.antiCheat.violationThreshold) {
+        this.banPlayer(playerId, 'Position manipulation');
+        return false;
+      }
+      return false;
+    }
+
+    playerData.lastMoveTime = now;
+    return true;
+  }
+
+  /**
+   * Validate bomb placement action
+   */
+  validateBombAction(playerId, clientTimestamp = null) {
+    if (this.antiCheat.bannedPlayers.has(playerId)) {
+      return false;
+    }
+
+    const playerData = this.antiCheat.playerActions.get(playerId);
+    if (!playerData) {
+      this.initializeAntiCheat(playerId);
+      return this.validateBombAction(playerId, clientTimestamp);
+    }
+
+    const now = Date.now();
+    const timeDelta = now - playerData.lastBombTime;
+
+    // Rate limiting for bomb placement
+    if (timeDelta < (1000 / this.antiCheat.maxBombsPerSecond)) {
+      playerData.violations++;
+      console.warn(`[Anti-cheat] Player ${playerId} placing bombs too fast`);
+      
+      if (playerData.violations >= this.antiCheat.violationThreshold) {
+        this.banPlayer(playerId, 'Bomb spam detected');
+        return false;
+      }
+      return false;
+    }
+
+    // Sliding window bomb count tracking
+    if (now - playerData.windowStart > 1000) {
+      playerData.bombCount = 0;
+    }
+
+    playerData.bombCount++;
+    if (playerData.bombCount > this.antiCheat.maxBombsPerSecond) {
+      playerData.violations++;
+      
+      if (playerData.violations >= this.antiCheat.violationThreshold) {
+        this.banPlayer(playerId, 'Excessive bomb rate');
+        return false;
+      }
+      return false;
+    }
+
+    playerData.lastBombTime = now;
+    return true;
+  }
+
+  /**
+   * Validate player position and movement speed
+   */
+  validatePlayerPosition(playerId, direction) {
+    const player = this.gameState.players.get(playerId);
+    if (!player) return false;
+
+    const posHistory = this.antiCheat.positionHistory.get(playerId) || [];
+    const now = Date.now();
+
+    // Add current position to history
+    posHistory.push({
+      row: player.row,
+      col: player.col,
+      timestamp: now,
+      direction
+    });
+
+    // Keep only last 10 positions (last 1-2 seconds)
+    if (posHistory.length > 10) {
+      posHistory.shift();
+    }
+
+    this.antiCheat.positionHistory.set(playerId, posHistory);
+
+    // Validate movement speed over time
+    if (posHistory.length >= 2) {
+      const recent = posHistory.slice(-3); // Last 3 positions
+      let totalDistance = 0;
+      let totalTime = 0;
+
+      for (let i = 1; i < recent.length; i++) {
+        const prev = recent[i - 1];
+        const curr = recent[i];
+        const distance = Math.abs(curr.row - prev.row) + Math.abs(curr.col - prev.col);
+        const timeMs = curr.timestamp - prev.timestamp;
+        
+        totalDistance += distance;
+        totalTime += timeMs;
+      }
+
+      if (totalTime > 0) {
+        const speedTilesPerSecond = (totalDistance * 1000) / totalTime;
+        
+        if (speedTilesPerSecond > this.antiCheat.moveSpeedLimit) {
+          console.warn(`[Anti-cheat] Player ${playerId} moving too fast: ${speedTilesPerSecond.toFixed(2)} tiles/sec`);
+          return false;
+        }
+      }
+    }
+
+    return true;
+  }
+
+  /**
+   * Ban a player for cheating
+   */
+  banPlayer(playerId, reason) {
+    console.error(`[Anti-cheat] BANNING Player ${playerId}: ${reason}`);
+    
+    this.antiCheat.bannedPlayers.add(playerId);
+    
+    // Disconnect the player
+    const client = this.clients.get(playerId);
+    if (client?.ws) {
+      client.ws.send(JSON.stringify({
+        type: 'banned',
+        payload: { reason }
+      }));
+      
+      setTimeout(() => {
+        if (client.ws.readyState === 1) {
+          client.ws.close();
+        }
+      }, 1000);
+    }
+    
+    // Remove from game
+    this.handleDisconnection(playerId);
+    
+    // Cleanup anti-cheat data
+    this.antiCheat.playerActions.delete(playerId);
+    this.antiCheat.sequenceNumbers.delete(playerId);
+    this.antiCheat.positionHistory.delete(playerId);
+  }
+
+  /**
+   * Reset violations for a player (good behavior)
+   */
+  resetViolations(playerId) {
+    const playerData = this.antiCheat.playerActions.get(playerId);
+    if (playerData && playerData.violations > 0) {
+      playerData.violations = Math.max(0, playerData.violations - 1);
+    }
+  }
+
+  /**
+   * Get anti-cheat statistics
+   */
+  getAntiCheatStats() {
+    return {
+      totalPlayers: this.antiCheat.playerActions.size,
+      bannedPlayers: this.antiCheat.bannedPlayers.size,
+      violations: Array.from(this.antiCheat.playerActions.values())
+        .reduce((sum, data) => sum + data.violations, 0)
+    };
+  }
   handleNewConnection(ws) {
     const playerId = this.nextPlayerId++;
     console.log(`[Server] New connection: Player ${playerId}`);
@@ -84,10 +330,15 @@ export class GameServer {
   }
 
   /**
-   * Handle incoming messages from clients
+   * Handle incoming messages from clients with validation
    */
   handleMessage(playerId, message) {
     const { type, payload } = message;
+
+    // Initialize anti-cheat for new players
+    if (!this.antiCheat.playerActions.has(playerId)) {
+      this.initializeAntiCheat(playerId);
+    }
 
     switch (type) {
       case 'setGameMode':
@@ -109,10 +360,28 @@ export class GameServer {
         this.handleChat(playerId, payload);
         break;
       case 'move':
-        if (!this.inLobby) this.gameState.movePlayer(playerId, payload.direction);
+        if (!this.inLobby) {
+          // Validate move action
+          if (this.validateMoveAction(playerId, payload.direction, payload.timestamp)) {
+            const success = this.gameState.movePlayer(playerId, payload.direction);
+            if (success) {
+              // Reward good behavior by reducing violations
+              this.resetViolations(playerId);
+            }
+          }
+        }
         break;
       case 'placeBomb':
-        if (!this.inLobby) this.gameState.placeBomb(playerId);
+        if (!this.inLobby) {
+          // Validate bomb placement
+          if (this.validateBombAction(playerId, payload.timestamp)) {
+            const success = this.gameState.placeBomb(playerId);
+            if (success) {
+              // Reward good behavior
+              this.resetViolations(playerId);
+            }
+          }
+        }
         break;
       default:
         console.warn(`[Server] Unknown message type: ${type} from Player ${playerId}`);
@@ -352,11 +621,18 @@ export class GameServer {
   }
 
   /**
-   * Handle player disconnection
+   * Handle player disconnection with anti-cheat cleanup
    */
   handleDisconnection(playerId) {
     console.log(`[Server] Player ${playerId} disconnected`);
     const nickname = this.clients.get(playerId)?.nickname || this.gameState.players.get(playerId)?.nickname;
+    
+    // Cleanup anti-cheat data
+    this.antiCheat.playerActions.delete(playerId);
+    this.antiCheat.sequenceNumbers.delete(playerId);
+    this.antiCheat.positionHistory.delete(playerId);
+    this.antiCheat.bannedPlayers.delete(playerId); // Allow reconnection after disconnect
+    
     this.gameState.removePlayer(playerId);
     this.clients.delete(playerId);
     this.refreshHost();
@@ -698,11 +974,12 @@ export class GameServer {
   }
   
   /**
-   * Log comprehensive performance metrics
+   * Log comprehensive performance metrics with anti-cheat stats
    */
   logPerformanceMetrics() {
     const optimizer = this.tickOptimizer;
     const metrics = this.performanceMetrics;
+    const antiCheatStats = this.getAntiCheatStats();
     
     const memUsage = process.memoryUsage();
     const dropRate = (metrics.droppedFrames / metrics.totalTicks) * 100;
@@ -715,6 +992,10 @@ export class GameServer {
     console.log(`Memory: ${(memUsage.heapUsed / 1024 / 1024).toFixed(2)}MB / ${(memUsage.heapTotal / 1024 / 1024).toFixed(2)}MB`);
     console.log(`Adaptive Mode: ${optimizer.adaptiveMode ? 'ENABLED' : 'disabled'}`);
     console.log(`Connected Clients: ${this.clients.size}`);
+    console.log(`\n=== ANTI-CHEAT METRICS ===`);
+    console.log(`Tracked Players: ${antiCheatStats.totalPlayers}`);
+    console.log(`Banned Players: ${antiCheatStats.bannedPlayers}`);
+    console.log(`Total Violations: ${antiCheatStats.violations}`);
     console.log('=====================================\n');
   }
   

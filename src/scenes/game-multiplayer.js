@@ -78,6 +78,11 @@ const GameSceneMultiplayer = {
         this.updateMenuState();
       }
     });
+    
+    networkClient.on('banned', (payload) => {
+      alert(`You have been banned: ${payload.reason}`);
+      setScene(NicknameScene);
+    });
   },
 
   buildMapIfNeeded(map) {
