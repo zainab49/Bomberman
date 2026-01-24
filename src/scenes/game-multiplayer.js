@@ -46,8 +46,11 @@ const GameSceneMultiplayer = {
     this.createChatPanel(this.layout);
     this.bindChatEvents();
 
+    // Game content wrapper
+    this.gameContent = create('div', { classes: 'game-content', parent: this.layout });
+
     // Map container
-    this.mapContainer = create('div', { classes: 'map', parent: this.layout });
+    this.mapContainer = create('div', { classes: 'map', parent: this.gameContent });
 
     // Game Over modal
     this.gameOverModal = create('div', { classes: 'game-over-modal', styles: { display: 'none' }, parent: root });
