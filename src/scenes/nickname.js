@@ -1,5 +1,6 @@
 import { getRoot, clear, create } from '../framework/dom.js';
 import { setScene } from '../framework/state.js';
+import { networkClient } from '../framework/network.js';
 import MultiplayerMenuScene from './multiplayer-menu.js';
 import LobbySceneSolo from './lobby.js';
 

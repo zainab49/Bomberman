@@ -60,6 +60,25 @@ const GameSceneMultiplayer = {
     const btns = create('div', { classes: 'button-container', parent: content });
     create('button', { text: 'Back to Home', classes: ['game-over-button','home-button'], parent: btns, events: { click: () => setScene(NicknameScene) } });
 
+    // Reconnection modal
+    this.reconnectionModal = create('div', { classes: 'reconnection-modal', styles: { display: 'none' }, parent: root });
+    const reconnectContent = create('div', { classes: 'reconnection-content', parent: this.reconnectionModal });
+    create('h3', { text: 'Connection Lost', classes: 'reconnection-title', parent: reconnectContent });
+    this.reconnectionMsg = create('p', { text: 'Attempting to reconnect...', classes: 'reconnection-message', parent: reconnectContent });
+    this.reconnectionProgress = create('div', { classes: 'reconnection-progress', parent: reconnectContent });
+    const reconnectBtns = create('div', { classes: 'reconnection-buttons', parent: reconnectContent });
+    create('button', { 
+      text: 'Cancel', 
+      classes: 'reconnection-cancel', 
+      parent: reconnectBtns, 
+      events: { 
+        click: () => {
+          networkClient.disableReconnection();
+          setScene(NicknameScene);
+        }
+      } 
+    });
+
     // Network handlers
     networkClient.on('gameState', (payload) => {
       this.onGameState(payload);
@@ -82,6 +101,37 @@ const GameSceneMultiplayer = {
     networkClient.on('banned', (payload) => {
       alert(`You have been banned: ${payload.reason}`);
       setScene(NicknameScene);
+    });
+    
+    // Reconnection event handlers
+    networkClient.on('reconnecting', (payload) => {
+      this.showReconnectionModal(`Reconnecting... (attempt ${payload.attempt}/${payload.maxAttempts})`);
+    });
+    
+    networkClient.on('reconnected', () => {
+      this.hideReconnectionModal();
+      this.addChatMessage('System', 'Reconnected successfully!', true);
+    });
+    
+    networkClient.on('connectionLost', (payload) => {
+      this.showReconnectionModal(`Connection lost: ${payload.reason}`, true);
+    });
+    
+    networkClient.on('reconnectSuccess', (payload) => {
+      this.hideReconnectionModal();
+      this.addChatMessage('System', 'Welcome back!', true);
+      
+      // Restore game state if provided
+      if (payload.gameState) {
+        this.onGameState(payload.gameState);
+      }
+    });
+    
+    networkClient.on('reconnectFailed', (payload) => {
+      this.showReconnectionModal(`Reconnection failed: ${payload.reason}`, true);
+      setTimeout(() => {
+        setScene(NicknameScene);
+      }, 3000);
     });
   },
 
@@ -208,9 +258,19 @@ const GameSceneMultiplayer = {
     }
   },
 
-  onGameOver(payload) {
-    this.gameOverMsg.textContent = `Winner: ${payload.winner}`;
-    this.gameOverModal.style.display = 'flex';
+  showReconnectionModal(message, isFinal = false) {
+    this.reconnectionMsg.textContent = message;
+    this.reconnectionModal.style.display = 'flex';
+    
+    if (isFinal) {
+      this.reconnectionProgress.style.display = 'none';
+    } else {
+      this.reconnectionProgress.style.display = 'block';
+    }
+  },
+  
+  hideReconnectionModal() {
+    this.reconnectionModal.style.display = 'none';
   },
 
   createGameMenu(parent) {
