@@ -11,6 +11,18 @@ let currentFps = 0;
 let frameTimes = [];
 let lastFrameTime = 0;
 
+// Frame rate limiting
+const TARGET_FPS = 60;
+const FRAME_TIME_BUDGET = 1000 / TARGET_FPS; // 16.67ms budget per frame
+let frameStartTime = 0;
+let lastFrameId = 0;
+
+// Performance optimization flags
+let isLowPerformanceMode = false;
+let consecutiveLowFpsFrames = 0;
+const LOW_FPS_THRESHOLD = 45;
+const PERFORMANCE_CHECK_INTERVAL = 30; // frames
+
 // Frame drop detection variables
 let frameDropAlert = null;
 let frameDrops = 0;
@@ -153,34 +165,130 @@ function updateFpsDisplay(timestamp) {
 }
 
 function gameLoop(timestamp) {
+  frameStartTime = performance.now();
+  
+  // Cancel previous frame if we're running behind
+  if (lastFrameId) {
+    cancelAnimationFrame(lastFrameId);
+  }
+  
   const dt = (timestamp - lastTime) / 1000;
   lastTime = timestamp;
   
   // Update FPS counter and track memory
   updateFpsDisplay(timestamp);
   profiler.trackMemory(timestamp);
+  
+  // Performance monitoring
+  if (frameCount % PERFORMANCE_CHECK_INTERVAL === 0) {
+    checkPerformanceMode();
+  }
 
   const scene = getScene();
   if (scene) {
-    // Profile scene update
-    if (scene.update) {
-      profileUpdate(() => scene.update(dt));
-    }
-    
-    // Profile scene render
-    if (scene.render) {
-      profileRender(() => scene.render());
+    try {
+      // Profile scene update with timeout protection
+      if (scene.update) {
+        profileUpdate(() => {
+          const updateStart = performance.now();
+          scene.update(dt);
+          const updateTime = performance.now() - updateStart;
+          
+          // Warn if update takes too long
+          if (updateTime > 10) {
+            console.warn(`[Performance] Slow scene update: ${updateTime.toFixed(2)}ms`);
+          }
+        });
+      }
+      
+      // Profile scene render with budget checking
+      if (scene.render) {
+        const renderStart = performance.now();
+        const timeRemaining = FRAME_TIME_BUDGET - (renderStart - frameStartTime);
+        
+        if (timeRemaining > 2) { // At least 2ms remaining
+          profileRender(() => {
+            scene.render();
+          });
+        } else {
+          // Skip frame if we're over budget
+          console.warn('[Performance] Skipping render - over frame budget');
+        }
+      }
+    } catch (err) {
+      console.error('[Render] Scene error:', err);
     }
   }
 
-  requestAnimationFrame(gameLoop);
+  // Schedule next frame with rate limiting
+  scheduleNextFrame();
+}
+
+function scheduleNextFrame() {
+  const frameEnd = performance.now();
+  const frameDuration = frameEnd - frameStartTime;
+  
+  // If frame was fast enough, maintain 60fps
+  if (frameDuration < FRAME_TIME_BUDGET) {
+    lastFrameId = requestAnimationFrame(gameLoop);
+  } else {
+    // If frame took too long, schedule for next available slot
+    const delay = Math.max(0, FRAME_TIME_BUDGET - frameDuration);
+    lastFrameId = requestAnimationFrame(gameLoop);
+    
+    if (frameDuration > 20) {
+      console.warn(`[Performance] Long frame: ${frameDuration.toFixed(2)}ms`);
+    }
+  }
+}
+
+function checkPerformanceMode() {
+  if (currentFps < LOW_FPS_THRESHOLD) {
+    consecutiveLowFpsFrames++;
+    
+    if (consecutiveLowFpsFrames >= 3 && !isLowPerformanceMode) {
+      enableLowPerformanceMode();
+    }
+  } else {
+    consecutiveLowFpsFrames = Math.max(0, consecutiveLowFpsFrames - 1);
+    
+    if (consecutiveLowFpsFrames === 0 && isLowPerformanceMode) {
+      disableLowPerformanceMode();
+    }
+  }
+}
+
+function enableLowPerformanceMode() {
+  isLowPerformanceMode = true;
+  console.warn('[Performance] Enabling low performance mode');
+  
+  // Add performance hints to document
+  document.documentElement.classList.add('low-performance-mode');
+  
+  // Reduce update frequency for non-critical elements
+  const scene = getScene();
+  if (scene && scene.setLowPerformanceMode) {
+    scene.setLowPerformanceMode(true);
+  }
+}
+
+function disableLowPerformanceMode() {
+  isLowPerformanceMode = false;
+  console.log('[Performance] Disabling low performance mode');
+  
+  document.documentElement.classList.remove('low-performance-mode');
+  
+  const scene = getScene();
+  if (scene && scene.setLowPerformanceMode) {
+    scene.setLowPerformanceMode(false);
+  }
 }
 
 export function startLoop() {
   lastTime = performance.now();
   createFpsCounter();
   createFrameDropAlert();
-  requestAnimationFrame(gameLoop);
+  lastFrameId = requestAnimationFrame(gameLoop);
 }
 
 export function getFPS() {
@@ -191,14 +299,28 @@ export function getFrameDropStats() {
   return {
     totalDrops: totalFrameDrops,
     consecutiveSlowFrames,
-    currentFps
+    currentFps,
+    isLowPerformanceMode
   };
+}
+
+export function isInLowPerformanceMode() {
+  return isLowPerformanceMode;
+}
+
+export function forcePerformanceMode(enabled) {
+  if (enabled && !isLowPerformanceMode) {
+    enableLowPerformanceMode();
+  } else if (!enabled && isLowPerformanceMode) {
+    disableLowPerformanceMode();
+  }
 }
 
 export function resetFrameDropStats() {
   totalFrameDrops = 0;
   frameDrops = 0;
   consecutiveSlowFrames = 0;
+  consecutiveLowFpsFrames = 0;
 }
 
 export function hideFpsCounter() {

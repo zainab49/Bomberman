@@ -310,6 +310,43 @@ body {
   transform: translateY(1px);
 }
 
+.low-performance-mode .fps-counter.fps-critical {
+  animation: none; /* Disable pulsing animation */
+}
+
+.low-performance-mode .frame-drop-alert.severe {
+  animation: none; /* Disable shake animation */
+}
+
+/* Reduce visual effects in low performance mode */
+.low-performance-mode body::before,
+.low-performance-mode body::after {
+  display: none; /* Remove background effects */
+}
+
+.low-performance-mode .player-sprite {
+  transition: none; /* Disable smooth transitions */
+}
+
+.low-performance-mode .bomb {
+  animation-duration: 0.5s; /* Faster bomb animations */
+}
+
+/* Performance hint indicators */
+.low-performance-mode::before {
+  content: "⚡ Low Performance Mode";
+  position: fixed;
+  bottom: 10px;
+  right: 10px;
+  background: rgba(255, 174, 107, 0.9);
+  color: white;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  z-index: 10001;
+  pointer-events: none;
+}
+
 body::before,
 body::after {
   content: "";

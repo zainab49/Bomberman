@@ -394,59 +394,104 @@ export class GameServer {
   }
 
   /**
-   * Main game loop
+   * Main game loop with high-precision timing
    */
   gameLoop() {
-    const dt = 1 / this.gameTickRate;
-
+    const targetFrameTime = 1000 / this.gameTickRate; // 16.67ms for 60 FPS
+    let lastTickTime = process.hrtime.bigint();
+    let frameCount = 0;
+    let lastFpsLog = Date.now();
+    let tickTimes = [];
+    
     const tick = () => {
       if (!this.isRunning) return;
+      
+      const tickStart = process.hrtime.bigint();
+      const dt = 1 / this.gameTickRate;
+      
+      try {
+        // Update AI behavior
+        this.aiController.updateAllAI(dt);
 
-      // Update AI behavior
-      this.aiController.updateAllAI(dt);
-
-      // Update player movement
-      for (const [playerId] of this.gameState.players) {
-        this.gameState.updatePlayerMovement(playerId, dt);
-      }
-
-      // Update bombs
-      this.gameState.updateBombs(dt);
-
-      // Update explosions
-      this.gameState.updateExplosions(dt);
-
-      // Update respawns
-      this.gameState.updateRespawns(dt);
-
-      // Check powerup collection
-      this.gameState.checkPowerupCollection();
-
-      // Check win condition
-      if (this.matchType === 'teams') {
-        const teamWinner = this.getTeamWinner();
-        if (teamWinner) {
-          this.broadcastMessage('gameOver', { winner: `Team ${teamWinner}` });
-          this.stopGame();
-          return;
+        // Update player movement
+        for (const [playerId] of this.gameState.players) {
+          this.gameState.updatePlayerMovement(playerId, dt);
         }
-      } else {
-        const aliveCount = Array.from(this.gameState.players.values()).filter(p => p.lives > 0).length;
-        if (aliveCount <= 1) {
-          const winner = this.gameState.getWinner();
-          if (winner) {
-            this.broadcastMessage('gameOver', { winner: winner.nickname });
+
+        // Update bombs
+        this.gameState.updateBombs(dt);
+
+        // Update explosions
+        this.gameState.updateExplosions(dt);
+
+        // Update respawns
+        this.gameState.updateRespawns(dt);
+
+        // Check powerup collection
+        this.gameState.checkPowerupCollection();
+
+        // Check win condition
+        if (this.matchType === 'teams') {
+          const teamWinner = this.getTeamWinner();
+          if (teamWinner) {
+            this.broadcastMessage('gameOver', { winner: `Team ${teamWinner}` });
             this.stopGame();
             return;
           }
+        } else {
+          const aliveCount = Array.from(this.gameState.players.values()).filter(p => p.lives > 0).length;
+          if (aliveCount <= 1) {
+            const winner = this.gameState.getWinner();
+            if (winner) {
+              this.broadcastMessage('gameOver', { winner: winner.nickname });
+              this.stopGame();
+              return;
+            }
+          }
         }
+
+        // Broadcast state to all clients (limit to 30fps to reduce network load)
+        if (frameCount % 2 === 0) {
+          this.broadcastGameState();
+        }
+        
+      } catch (err) {
+        console.error('[Server] Game loop error:', err);
       }
-
-      // Broadcast state to all clients
-      this.broadcastGameState();
-
-      // Next tick
-      setTimeout(tick, 1000 / this.gameTickRate);
+      
+      const tickEnd = process.hrtime.bigint();
+      const tickDuration = Number(tickEnd - tickStart) / 1000000; // Convert to ms
+      
+      // Track performance
+      tickTimes.push(tickDuration);
+      if (tickTimes.length > 60) {
+        tickTimes.shift();
+      }
+      
+      frameCount++;
+      
+      // Log performance every 5 seconds
+      if (Date.now() - lastFpsLog > 5000) {
+        const avgTickTime = tickTimes.reduce((a, b) => a + b, 0) / tickTimes.length;
+        const maxTickTime = Math.max(...tickTimes);
+        console.log(`[Server Performance] Avg: ${avgTickTime.toFixed(2)}ms, Max: ${maxTickTime.toFixed(2)}ms, Target: ${targetFrameTime.toFixed(2)}ms`);
+        lastFpsLog = Date.now();
+      }
+      
+      // High-precision timing for next tick
+      const nextTickTime = tickStart + BigInt(Math.round(targetFrameTime * 1000000)); // Convert to nanoseconds
+      const now = process.hrtime.bigint();
+      const delay = Math.max(0, Number(nextTickTime - now) / 1000000); // Convert back to ms
+      
+      if (delay > 0) {
+        setTimeout(tick, delay);
+      } else {
+        // If we're behind, schedule immediately but warn
+        if (tickDuration > targetFrameTime * 1.5) {
+          console.warn(`[Server] Slow tick: ${tickDuration.toFixed(2)}ms (target: ${targetFrameTime.toFixed(2)}ms)`);
+        }
+        setImmediate(tick);
+      }
     };
 
     tick();
