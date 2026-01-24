@@ -45,6 +45,51 @@ body {
   z-index: 1;
 }
 
+/* FPS Counter Styles */
+.fps-counter {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  background: rgba(0, 0, 0, 0.8);
+  color: var(--fae-glow);
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-family: 'Courier New', monospace;
+  font-size: 14px;
+  font-weight: bold;
+  z-index: 9999;
+  border: 1px solid rgba(155, 244, 193, 0.3);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  user-select: none;
+  pointer-events: none;
+  transition: color 0.3s ease;
+}
+
+.fps-counter.fps-good {
+  color: var(--fae-glow); /* Green for good FPS (50+) */
+  border-color: rgba(155, 244, 193, 0.5);
+}
+
+.fps-counter.fps-warning {
+  color: var(--fae-gold); /* Yellow for warning FPS (30-49) */
+  border-color: rgba(255, 210, 141, 0.5);
+}
+
+.fps-counter.fps-critical {
+  color: var(--fae-ember); /* Orange/red for critical FPS (<30) */
+  border-color: rgba(255, 174, 107, 0.5);
+  animation: fps-pulse 1s ease-in-out infinite alternate;
+}
+
+@keyframes fps-pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.7;
+  }
+}
+
 body::before,
 body::after {
   content: "";
