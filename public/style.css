@@ -90,6 +90,76 @@ body {
   }
 }
 
+/* Frame Drop Alert Styles */
+.frame-drop-alert {
+  position: fixed;
+  top: 60px;
+  right: 10px;
+  background: rgba(0, 0, 0, 0.9);
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-family: 'Trebuchet MS', sans-serif;
+  font-size: 14px;
+  z-index: 10000;
+  border-left: 4px solid var(--fae-ember);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+  max-width: 280px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transform: translateX(0);
+  transition: all 0.3s ease;
+}
+
+.frame-drop-alert.hidden {
+  transform: translateX(320px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.frame-drop-alert.warning {
+  border-left-color: var(--fae-gold);
+  color: var(--fae-gold);
+}
+
+.frame-drop-alert.severe {
+  border-left-color: var(--fae-ember);
+  color: var(--fae-ember);
+  animation: frame-drop-shake 0.5s ease-in-out;
+}
+
+.frame-drop-alert .alert-icon {
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.frame-drop-alert .alert-text {
+  flex: 1;
+}
+
+.frame-drop-alert .alert-text strong {
+  display: block;
+  margin-bottom: 2px;
+  font-weight: bold;
+}
+
+.frame-drop-alert .alert-details {
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+@keyframes frame-drop-shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+
 body::before,
 body::after {
   content: "";
