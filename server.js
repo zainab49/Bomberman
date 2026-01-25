@@ -20,7 +20,7 @@ const server = http.createServer((req, res) => {
   }
 
   let filePath = '';
-  
+
   // Determine file path based on request URL
   if (req.url === '/') {
     filePath = path.join(__dirname, 'public', 'index.html');
@@ -34,10 +34,10 @@ const server = http.createServer((req, res) => {
     // Serve static assets from public folder
     filePath = path.join(__dirname, 'public', req.url);
   }
-  
+
   const extname = path.extname(filePath);
   let contentType = 'text/html';
-  
+
   switch (extname) {
     case '.js':
       contentType = 'text/javascript';
@@ -58,9 +58,7 @@ const server = http.createServer((req, res) => {
       contentType = 'image/x-icon';
       break;
   }
-  
-  console.log(`Serving: ${req.url} -> ${filePath}`);
-  
+
   fs.readFile(filePath, (err, content) => {
     if (err) {
       console.error(`Error serving ${filePath}:`, err.message);
@@ -85,7 +83,7 @@ const wss = new WebSocketServer({ server });
 
 wss.on('connection', (ws) => {
   console.log('[WebSocket] New connection');
-  
+
   // Assign playerId and register client
   const playerId = gameServer.nextPlayerId;
   gameServer.addClient(playerId, ws);
@@ -109,4 +107,9 @@ server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
   console.log(`Open http://localhost:${PORT} in your browser`);
   console.log(`WebSocket server ready at ws://localhost:${PORT}`);
+  console.log('');
+  console.log('Simple rate limiting active - no complex anti-cheat');
 });
+
+// Make gameServer globally accessible for debugging
+global.gameServer = gameServer;
