@@ -52,14 +52,6 @@ export class GameServer {
       moveDelay: 50, // Minimum 50ms between moves (very lenient)
       bombDelay: 200 // Minimum 200ms between bombs
     };
-    
-    // Reconnection handling system
-    this.reconnection = {
-      disconnectedPlayers: new Map(), // playerId -> { playerData, disconnectTime, roomCode }
-      reconnectionTimeoutMs: 30000, // 30 seconds to reconnect
-      playerSessions: new Map(), // sessionId -> playerId (for reconnection)
-      sessionCounter: 1
-    };
   }
 
   /**
@@ -122,165 +114,7 @@ export class GameServer {
 
 
 
-  /**
-   * Handle player reconnection attempt
-   */
-  handleReconnection(playerId, ws, sessionId = null) {
-    // Check if player is in disconnected players
-    const disconnectedData = this.reconnection.disconnectedPlayers.get(playerId);
-    
-    if (!disconnectedData) {
-      console.log(`[Reconnection] No disconnected data found for player ${playerId}`);
-      return false;
-    }
-    
-    // Check if reconnection window has expired
-    const timeSinceDisconnect = Date.now() - disconnectedData.disconnectTime;
-    if (timeSinceDisconnect > this.reconnection.reconnectionTimeoutMs) {
-      console.log(`[Reconnection] Reconnection timeout expired for player ${playerId}`);
-      this.reconnection.disconnectedPlayers.delete(playerId);
-      return false;
-    }
-    
-    console.log(`[Reconnection] Player ${playerId} (${disconnectedData.playerData.nickname}) reconnecting after ${timeSinceDisconnect}ms`);
-    
-    // Restore player data
-    this.gameState.players.set(playerId, disconnectedData.playerData);
-    
-    // Update client connection
-    const client = this.clients.get(playerId) || {};
-    client.ws = ws;
-    client.nickname = disconnectedData.playerData.nickname;
-    client.character = disconnectedData.playerData.character;
-    client.ready = true; // Assume ready on reconnect
-    this.clients.set(playerId, client);
-    
-    // Generate new session for this reconnection
-    const newSessionId = this.reconnection.sessionCounter++;
-    this.reconnection.playerSessions.set(newSessionId, playerId);
-    
-    // Remove from disconnected players
-    this.reconnection.disconnectedPlayers.delete(playerId);
-    
-    // Reinitialize anti-cheat
-    this.initializeAntiCheat(playerId);
-    
-    // Send reconnection success with current game state
-    ws.send(JSON.stringify({
-      type: 'reconnectSuccess',
-      payload: {
-        playerId,
-        sessionId: newSessionId,
-        player: disconnectedData.playerData,
-        roomCode: this.roomCode,
-        gameState: this.inLobby ? null : this.gameState.getState()
-      }
-    }));
-    
-    // Broadcast player reconnection
-    if (this.inLobby) {
-      this.broadcastLobbyState();
-      this.broadcastSystemMessage(`${disconnectedData.playerData.nickname} reconnected.`);
-    } else {
-      this.broadcastGameState();
-      this.broadcastSystemMessage(`${disconnectedData.playerData.nickname} rejoined the game.`);
-    }
-    
-    return true;
-  }
-  
-  /**
-   * Store disconnected player for potential reconnection
-   */
-  storeDisconnectedPlayer(playerId) {
-    const player = this.gameState.players.get(playerId);
-    const client = this.clients.get(playerId);
-    
-    if (!player) {
-      return false;
-    }
-    
-    console.log(`[Reconnection] Storing disconnected player ${playerId} (${player.nickname})`);
-    
-    // Store player data for reconnection
-    this.reconnection.disconnectedPlayers.set(playerId, {
-      playerData: { ...player }, // Deep copy player state
-      disconnectTime: Date.now(),
-      roomCode: this.roomCode,
-      clientData: client ? {
-        nickname: client.nickname,
-        character: client.character,
-        ready: client.ready
-      } : null
-    });
-    
-    // Set up cleanup timer
-    setTimeout(() => {
-      const stillDisconnected = this.reconnection.disconnectedPlayers.has(playerId);
-      if (stillDisconnected) {
-        console.log(`[Reconnection] Cleaning up expired disconnection for player ${playerId}`);
-        this.reconnection.disconnectedPlayers.delete(playerId);
-      }
-    }, this.reconnection.reconnectionTimeoutMs);
-    
-    return true;
-  }
-  
-  /**
-   * Check for pending reconnections
-   */
-  checkPendingReconnections() {
-    const now = Date.now();
-    const expired = [];
-    
-    for (const [playerId, data] of this.reconnection.disconnectedPlayers) {
-      if (now - data.disconnectTime > this.reconnection.reconnectionTimeoutMs) {
-        expired.push(playerId);
-      }
-    }
-    
-    // Clean up expired reconnection windows
-    for (const playerId of expired) {
-      console.log(`[Reconnection] Expiring reconnection window for player ${playerId}`);
-      this.reconnection.disconnectedPlayers.delete(playerId);
-    }
-  }
-  
-  /**
-   * Handle reconnection request message
-   */
-  handleReconnectionRequest(ws, payload) {
-    const { sessionId, nickname, lastPlayerId } = payload;
-    
-    // Try to reconnect by session ID first
-    if (sessionId && this.reconnection.playerSessions.has(sessionId)) {
-      const playerId = this.reconnection.playerSessions.get(sessionId);
-      return this.handleReconnection(playerId, ws, sessionId);
-    }
-    
-    // Try to reconnect by player ID and nickname
-    if (lastPlayerId && nickname) {
-      const disconnectedData = this.reconnection.disconnectedPlayers.get(lastPlayerId);
-      if (disconnectedData && disconnectedData.playerData.nickname === nickname) {
-        return this.handleReconnection(lastPlayerId, ws);
-      }
-    }
-    
-    // Try to find by nickname only (fallback)
-    for (const [playerId, data] of this.reconnection.disconnectedPlayers) {
-      if (data.playerData.nickname === nickname) {
-        return this.handleReconnection(playerId, ws);
-      }
-    }
-    
-    // No reconnection possible
-    ws.send(JSON.stringify({
-      type: 'reconnectFailed',
-      payload: { reason: 'No valid reconnection found' }
-    }));
-    
-    return false;
-  }
+
   handleNewConnection(ws) {
     const playerId = this.nextPlayerId++;
     console.log(`[Server] New connection: Player ${playerId}`);
@@ -319,15 +153,6 @@ export class GameServer {
    */
   handleMessage(playerId, message) {
     const { type, payload } = message;
-
-    // Handle reconnection requests specially
-    if (type === 'reconnect') {
-      const ws = this.clients.get(playerId)?.ws;
-      if (ws) {
-        return this.handleReconnectionRequest(ws, payload);
-      }
-      return;
-    }
 
     // Initialize rate limiting for new players
     if (!this.rateLimiting.playerActions.has(playerId)) {
@@ -613,13 +438,6 @@ export class GameServer {
     console.log(`[Server] Player ${playerId} disconnected`);
     const nickname = this.clients.get(playerId)?.nickname || this.gameState.players.get(playerId)?.nickname;
     
-    // Store player for potential reconnection
-    const stored = this.storeDisconnectedPlayer(playerId);
-    
-    if (stored) {
-      console.log(`[Reconnection] Player ${playerId} can reconnect within ${this.reconnection.reconnectionTimeoutMs / 1000} seconds`);
-    }
-    
     // Cleanup rate limiting data
     this.rateLimiting.playerActions.delete(playerId);
     
@@ -797,9 +615,6 @@ export class GameServer {
     
     // Client connection health checks
     this.checkClientConnections();
-    
-    // Reconnection maintenance
-    this.checkPendingReconnections();
   }
   
   /**
