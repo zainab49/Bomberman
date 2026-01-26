@@ -24,6 +24,8 @@ const GameSceneMultiplayer = {
     this.pendingMove = null; // Track pending client-side move for local player
     this.lastChatSentAt = 0;
     this.lastChatSentMessage = '';
+    // Performance optimization: track previous visual states
+    this.prevVisualStates = new Map(); // id -> {dir, frame, transform}
     this.lastLives = null;
     this.lastFpsSampleAt = performance.now();
     this.frameCount = 0;
@@ -213,6 +215,7 @@ const GameSceneMultiplayer = {
         this.serverPositions.delete(id);
         this.displayPositions.delete(id);
         this.animationTime.delete(id);
+        this.prevVisualStates.delete(id);
       }
     }
   },
@@ -315,6 +318,7 @@ const GameSceneMultiplayer = {
     this.displayPositions.clear();
     this.animationTime.clear();
     this.prevPlayerPositions.clear();
+    this.prevVisualStates.clear();
     this.updateMenuState();
   },
 
@@ -499,9 +503,37 @@ const GameSceneMultiplayer = {
       const totalFrames = 4;
       const frameIndex = isLocalPlayerAnimating ? Math.floor((animTime / this.frameDuration) % totalFrames) + 1 : 1;
 
-      el.classList.remove('player-dir-up','player-dir-down','player-dir-left','player-dir-right','frame-1','frame-2','frame-3','frame-4');
-      el.classList.add(`player-dir-${target.lastMoveDir}`, `frame-${frameIndex}`);
-      el.style.transform = `translate(${newCol * TILE_SIZE}px, ${newRow * TILE_SIZE}px)`;
+      // Performance optimization: only update DOM if visual state changed
+      const newTransform = `translate(${newCol * TILE_SIZE}px, ${newRow * TILE_SIZE}px)`;
+      const prevState = this.prevVisualStates.get(id);
+      
+      if (!prevState || 
+          prevState.dir !== target.lastMoveDir || 
+          prevState.frame !== frameIndex || 
+          prevState.transform !== newTransform) {
+        
+        // Only remove/add classes that actually changed
+        if (!prevState || prevState.dir !== target.lastMoveDir) {
+          el.classList.remove('player-dir-up','player-dir-down','player-dir-left','player-dir-right');
+          el.classList.add(`player-dir-${target.lastMoveDir}`);
+        }
+        
+        if (!prevState || prevState.frame !== frameIndex) {
+          el.classList.remove('frame-1','frame-2','frame-3','frame-4');
+          el.classList.add(`frame-${frameIndex}`);
+        }
+        
+        if (!prevState || prevState.transform !== newTransform) {
+          el.style.transform = newTransform;
+        }
+        
+        // Cache the new visual state
+        this.prevVisualStates.set(id, {
+          dir: target.lastMoveDir,
+          frame: frameIndex,
+          transform: newTransform
+        });
+      }
 
       this.prevPlayerPositions.set(id, { rowPrecise: newRow, colPrecise: newCol });
       this.displayPositions.set(id, { rowPrecise: newRow, colPrecise: newCol });

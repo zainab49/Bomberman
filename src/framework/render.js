@@ -21,7 +21,7 @@ let lastFrameId = 0;
 let isLowPerformanceMode = false;
 let consecutiveLowFpsFrames = 0;
 const LOW_FPS_THRESHOLD = 45;
-const PERFORMANCE_CHECK_INTERVAL = 30; // frames
+const PERFORMANCE_CHECK_INTERVAL = 120; // frames (every 2 seconds at 60fps)
 
 // Frame drop detection variables
 let frameDropAlert = null;
@@ -176,8 +176,8 @@ function gameLoop(timestamp) {
   lastTime = timestamp;
   
   // Update FPS counter and track memory
-  updateFpsDisplay(timestamp);
-  profiler.trackMemory(timestamp);
+  if (frameCount % 4 === 0) {updateFpsDisplay(timestamp);}
+  if (frameCount % 60 === 0) {profiler.trackMemory(timestamp);}
   
   // Performance monitoring
   if (frameCount % PERFORMANCE_CHECK_INTERVAL === 0) {
@@ -195,7 +195,7 @@ function gameLoop(timestamp) {
           const updateTime = performance.now() - updateStart;
           
           // Warn if update takes too long
-          if (updateTime > 10) {
+          if (updateTime > 20) {
             console.warn(`[Performance] Slow scene update: ${updateTime.toFixed(2)}ms`);
           }
         });
@@ -228,17 +228,25 @@ function scheduleNextFrame() {
   const frameEnd = performance.now();
   const frameDuration = frameEnd - frameStartTime;
   
-  // If frame was fast enough, maintain 60fps
-  if (frameDuration < FRAME_TIME_BUDGET) {
+  // Adaptive frame rate limiting based on performance
+  let targetFrameTime = FRAME_TIME_BUDGET;
+  
+  // If we're consistently over budget, reduce target frame rate
+  if (consecutiveSlowFrames > 30) {
+    targetFrameTime = 1000 / 30; // 30 FPS
+  } else if (consecutiveSlowFrames > 60) {
+    targetFrameTime = 1000 / 15; // 15 FPS
+  }
+  
+  // If frame was fast enough for target rate, schedule normally
+  if (frameDuration < targetFrameTime) {
     lastFrameId = requestAnimationFrame(gameLoop);
   } else {
-    // If frame took too long, schedule for next available slot
-    const delay = Math.max(0, FRAME_TIME_BUDGET - frameDuration);
-    lastFrameId = requestAnimationFrame(gameLoop);
-    
-    if (frameDuration > 20) {
-      console.warn(`[Performance] Long frame: ${frameDuration.toFixed(2)}ms`);
-    }
+    // If frame took too long, add a small delay to prevent browser lock-up
+    const delay = Math.min(10, frameDuration - targetFrameTime);
+    setTimeout(() => {
+      lastFrameId = requestAnimationFrame(gameLoop);
+    }, delay);
   }
 }
 

@@ -12,7 +12,7 @@ export class PerformanceProfiler {
     this.customTimers = new Map();
     this.profileData = [];
     this.lastMemoryCheck = 0;
-    this.memoryInterval = 1000; // Check memory every 1 second
+    this.memoryInterval = 5000; // Check memory every 5 seconds instead of 1
     
     // Check if Performance API is available
     this.supportsPerformance = typeof performance !== 'undefined' && 
@@ -26,9 +26,8 @@ export class PerformanceProfiler {
   }
 
   init() {
-    // Enable profiling in development mode
-    this.isEnabled = window.location.hostname === 'localhost' || 
-                     window.location.search.includes('profile=true');
+    // Only enable profiling when explicitly requested via URL parameter
+    this.isEnabled = window.location.search.includes('profile=true');
     
     if (this.isEnabled) {
       console.log('[Profiler] Performance profiling enabled');
@@ -194,7 +193,7 @@ export class PerformanceProfiler {
     
     // Log slow operations
     if (duration > 16.67) { // Slower than 60fps frame
-      console.warn(`[Profiler] Slow operation detected: ${name} took ${duration.toFixed(2)}ms`);
+      // console.warn(`[Profiler] Slow operation detected: ${name} took ${duration.toFixed(2)}ms`);
     }
   }
 
