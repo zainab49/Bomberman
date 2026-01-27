@@ -42,7 +42,7 @@ export class GameState {
       bombRange: 2,
       bombCount: 0,
       speedBoosts: 0,
-      hasBombPush: true, // TEMPORARY: Start with bomb push for testing
+      hasBombPush: false,
       lastMoveDir: 'down',
       isMoving: false,
       targetRow: null,
@@ -200,21 +200,14 @@ export class GameState {
 
     // Check if bomb at target - handle bomb pushing
     if (this.isBombAt(newRow, newCol)) {
-      console.log(`[Bomb Push Debug] Player ${playerId} trying to move into bomb at (${newRow}, ${newCol})`);
-      console.log(`[Bomb Push Debug] Player has bomb push: ${player.hasBombPush}`);
-      
       // If player has bomb push ability, try to push the bomb
       if (player.hasBombPush) {
-        console.log(`[Bomb Push Debug] Attempting to push bomb from (${newRow}, ${newCol}) in direction: ${direction}`);
         const pushResult = this.tryPushBomb(newRow, newCol, direction);
-        console.log(`[Bomb Push Debug] Push result: ${pushResult}`);
         if (!pushResult) {
           return false; // Bomb couldn't be pushed, block movement
         }
-        console.log(`[Bomb Push Debug] Bomb pushed successfully, allowing movement`);
         // Bomb was pushed, allow movement
       } else {
-        console.log(`[Bomb Push Debug] No bomb push ability, blocking movement`);
         return false; // No bomb push ability, block movement
       }
     }
@@ -387,7 +380,7 @@ export class GameState {
           this.map[row][col] = TILE_EMPTY;
           // Spawn powerup (40% chance)
           if (Math.random() < 0.4) {
-            const types = ['bomb', 'flame', 'speed']; // Temporarily removed 'bombPush' for testing
+            const types = ['bomb', 'flame', 'speed', 'bombPush'];
             const type = types[Math.floor(Math.random() * types.length)];
             this.powerups.push({ row, col, type });
           }
@@ -490,8 +483,6 @@ export class GameState {
     const player = this.players.get(playerId);
     if (!player) return;
 
-    console.log(`[Powerup Debug] Player ${playerId} collecting powerup: ${type}`);
-
     switch (type) {
       case 'bomb':
         player.maxBombs++;
@@ -504,7 +495,7 @@ export class GameState {
         break;
       case 'bombPush':
         player.hasBombPush = true;
-        console.log(`[Powerup Debug] Player ${playerId} now has bomb push ability!`);
+        console.log(`[Powerup] Player ${player.nickname} collected Bomb Push!`);
         break;
     }
   }
