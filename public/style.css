@@ -1927,6 +1927,15 @@ body::after {
   background-repeat: no-repeat;
   background-position: center center;
 }
+
+.tile.powerup-bombPush {
+  background-image: url('items/bomb.png');
+  background-size: 45px 45px;
+  background-repeat: no-repeat;
+  background-position: center center;
+  /* Add a visual indicator it's different from regular bombs */
+  filter: hue-rotate(60deg) brightness(1.2);
+}
 /* Solo Lobby Styles */
 .solo-info-section {
   display: flex;

@@ -21,6 +21,7 @@ export class GameServer {
     this.resetNonce = 0;
     this.gameMode = 'multiplayer'; // 'solo' or 'multiplayer'
     this.matchType = 'normal'; // 'normal' or 'teams'
+    this.lastPerformanceLog = 0; // Track when we last logged performance
     
     // Advanced tick rate optimization
     this.tickOptimizer = {
@@ -317,7 +318,7 @@ export class GameServer {
       }
     }
 
-    console.log(`[Game Start Debug] Starting ${this.gameMode} game with ${this.gameState.players.size} human players`);
+    // console.log(`[Game Start Debug] Starting ${this.gameMode} game with ${this.gameState.players.size} human players`);
 
     // Add AI players only in solo mode
     this.addAIPlayers();
@@ -326,10 +327,10 @@ export class GameServer {
       this.assignTeams();
     }
 
-    console.log(`[Game Start Debug] ${this.gameMode} mode: ${this.gameState.players.size} total players`);
+    // console.log(`[Game Start Debug] ${this.gameMode} mode: ${this.gameState.players.size} total players`);
 
-    // Debug: Log all player states for verification
-    this.logPlayerStates();
+    // Debug: Log all player states for verification (disabled for clean output)
+    // this.logPlayerStates();
 
     this.inLobby = false;
     this.isRunning = true;
@@ -348,7 +349,7 @@ export class GameServer {
   addAIPlayers() {
     // Only add AI players in solo mode
     if (this.gameMode !== 'solo') {
-      console.log('[Server] Multiplayer mode - no AI players will be added');
+      // console.log('[Server] Multiplayer mode - no AI players will be added');
       return;
     }
     
@@ -356,14 +357,14 @@ export class GameServer {
     const currentPlayers = this.gameState.players.size;
     const aiCharacters = ['frost', 'sage', 'ninja']; // Different characters for AI
     
-    console.log(`[AI Debug] Solo mode - Current players: ${currentPlayers}, Target: ${targetPlayerCount}`);
+    // console.log(`[AI Debug] Solo mode - Current players: ${currentPlayers}, Target: ${targetPlayerCount}`);
     
     for (let i = currentPlayers; i < targetPlayerCount && i < this.maxPlayers; i++) {
       const aiId = -1000 - i; // Use negative IDs for AI players
       const aiNickname = `AI_${i}`;
       const aiCharacter = aiCharacters[i % aiCharacters.length];
       
-      console.log(`[AI Debug] Creating AI player: ${aiNickname} with ID ${aiId}`);
+      // console.log(`[AI Debug] Creating AI player: ${aiNickname} with ID ${aiId}`);
       
       // Add AI player to game state only (not to lobby clients)
       const aiPlayer = this.gameState.addPlayer(aiId, aiNickname, aiCharacter);
@@ -372,10 +373,10 @@ export class GameServer {
       aiPlayer.isAI = true;
       this.initializeAIState(aiPlayer);
       
-      console.log(`[Server] Added AI player: ${aiNickname} (${aiCharacter}) at position (${aiPlayer.row}, ${aiPlayer.col}) - Solo mode`);
+      // console.log(`[Server] Added AI player: ${aiNickname} (${aiCharacter}) at position (${aiPlayer.row}, ${aiPlayer.col}) - Solo mode`);
     }
     
-    console.log(`[AI Debug] Total players after adding AI: ${this.gameState.players.size}`);
+    // console.log(`[AI Debug] Total players after adding AI: ${this.gameState.players.size}`);
   }
 
   /**
@@ -392,13 +393,16 @@ export class GameServer {
       lastDecisionTime: 0           // When the last decision was made (for debugging)
     };
     
-    console.log(`[Server] AI state initialized for player ${player.id}:`, player.aiState);
+    // console.log(`[Server] AI state initialized for player ${player.id}:`, player.aiState);
   }
 
   /**
    * Log all player states for verification (debugging)
    */
   logPlayerStates() {
+    // Disabled to reduce console output
+    return;
+    
     console.log('\n=== PLAYER STATE VERIFICATION ===');
     for (const [playerId, player] of this.gameState.players.entries()) {
       const playerType = player.isAI ? 'AI' : 'HUMAN';
@@ -435,7 +439,7 @@ export class GameServer {
    * Handle player disconnection with reconnection support
    */
   handleDisconnection(playerId) {
-    console.log(`[Server] Player ${playerId} disconnected`);
+    // console.log(`[Server] Player ${playerId} disconnected`);
     const nickname = this.clients.get(playerId)?.nickname || this.gameState.players.get(playerId)?.nickname;
     
     // Cleanup rate limiting data
@@ -694,7 +698,7 @@ export class GameServer {
         console.warn(`[Server] Enabling adaptive mode - load factor: ${optimizer.loadFactor.toFixed(2)}`);
         this._wasAdaptive = true;
       } else if (!optimizer.adaptiveMode && this._wasAdaptive) {
-        console.log(`[Server] Disabling adaptive mode - performance recovered`);
+        // console.log(`[Server] Disabling adaptive mode - performance recovered`);
         this._wasAdaptive = false;
       }
     }
@@ -828,7 +832,7 @@ export class GameServer {
     this.performanceMetrics.peakMemoryUsage = 0;
     this.tickOptimizer.tickBuffer.fill(0);
     this.tickOptimizer.bufferIndex = 0;
-    console.log('[Server] Performance metrics reset');
+    // console.log('[Server] Performance metrics reset');
   }
 
   /**

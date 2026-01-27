@@ -1,8 +1,3 @@
-/**
- * Performance Profiler for Bomberman DOM
- * Integrates with browser dev tools and provides custom performance measurements
- */
-
 export class PerformanceProfiler {
   constructor() {
     this.isEnabled = false;

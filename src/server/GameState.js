@@ -25,7 +25,7 @@ export class GameState {
   addPlayer(playerId, nickname, character) {
     const { spawnRow, spawnCol } = this.getSpawnPosition(this.players.size);
     
-    console.log(`[Spawn Debug] Adding player ${playerId} (${nickname}) at spawn position (${spawnRow}, ${spawnCol}), player index: ${this.players.size}`);
+    // console.log(`[Spawn Debug] Adding player ${playerId} (${nickname}) at spawn position (${spawnRow}, ${spawnCol}), player index: ${this.players.size}`);
     
     const player = {
       id: playerId,
@@ -42,6 +42,7 @@ export class GameState {
       bombRange: 2,
       bombCount: 0,
       speedBoosts: 0,
+      hasBombPush: false,
       lastMoveDir: 'down',
       isMoving: false,
       targetRow: null,
@@ -50,7 +51,7 @@ export class GameState {
     };
 
     this.players.set(playerId, player);
-    console.log(`[Spawn Debug] Player ${playerId} added at final position (${player.row}, ${player.col})`);
+    // console.log(`[Spawn Debug] Player ${playerId} added at final position (${player.row}, ${player.col})`);
     return player;
   }
 
@@ -197,9 +198,18 @@ export class GameState {
       return false;
     }
 
-    // Check if bomb at target
+    // Check if bomb at target - handle bomb pushing
     if (this.isBombAt(newRow, newCol)) {
-      return false;
+      // If player has bomb push ability, try to push the bomb
+      if (player.hasBombPush) {
+        const pushResult = this.tryPushBomb(newRow, newCol, direction);
+        if (!pushResult) {
+          return false; // Bomb couldn't be pushed, block movement
+        }
+        // Bomb was pushed, allow movement
+      } else {
+        return false; // No bomb push ability, block movement
+      }
     }
 
     // If already moving, allow direction change if we're close to current target
@@ -216,6 +226,64 @@ export class GameState {
     player.lastMoveDir = direction;
     player.isMoving = true;
     return true;
+  }
+
+  /**
+   * Try to push a bomb in the specified direction
+   */
+  tryPushBomb(bombRow, bombCol, direction) {
+    // Find the bomb at this position
+    const bomb = this.bombs.find(b => b.row === bombRow && b.col === bombCol);
+    if (!bomb) return false;
+
+    // Calculate target position for bomb
+    let targetRow = bombRow;
+    let targetCol = bombCol;
+    
+    switch (direction) {
+      case 'up':
+        targetRow--;
+        break;
+      case 'down':
+        targetRow++;
+        break;
+      case 'left':
+        targetCol--;
+        break;
+      case 'right':
+        targetCol++;
+        break;
+      default:
+        return false;
+    }
+
+    // Check if target position is valid for bomb
+    if (targetRow < 0 || targetRow >= ROWS || targetCol < 0 || targetCol >= COLS) {
+      return false; // Out of bounds
+    }
+
+    // Check if target position is walkable (empty)
+    if (this.map[targetRow][targetCol] !== TILE_EMPTY) {
+      return false; // Can't push into walls or blocks
+    }
+
+    // Check if there's already a bomb at target position
+    if (this.isBombAt(targetRow, targetCol)) {
+      return false; // Can't push into another bomb
+    }
+
+    // Check if there's a player at target position
+    for (const [, player] of this.players) {
+      if (player.isAlive && player.row === targetRow && player.col === targetCol) {
+        return false; // Can't push into another player
+      }
+    }
+
+    // Push the bomb
+    bomb.row = targetRow;
+    bomb.col = targetCol;
+    
+    return true; // Successfully pushed
   }
 
   /**
@@ -425,6 +493,9 @@ export class GameState {
       case 'speed':
         player.speedBoosts++;
         break;
+      case 'bombPush':
+        player.hasBombPush = true;
+        break;
     }
   }
 
@@ -446,6 +517,10 @@ export class GameState {
         isAlive: p.isAlive,
         lastMoveDir: p.lastMoveDir,
         teamId: p.teamId || null,
+        maxBombs: p.maxBombs,
+        bombRange: p.bombRange,
+        speedBoosts: p.speedBoosts,
+        hasBombPush: p.hasBombPush,
       })),
       bombs: this.bombs.map(b => ({ row: b.row, col: b.col, timer: b.timer })),
       explosions: this.explosions.map(e => ({ row: e.row, col: e.col })),

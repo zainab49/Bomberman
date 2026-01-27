@@ -2,8 +2,9 @@
 export const POWERUP_BOMB = 'bomb';     // Increase bomb limit
 export const POWERUP_FLAME = 'flame';   // Increase explosion range
 export const POWERUP_SPEED = 'speed';   // Increase movement speed
+export const POWERUP_BOMB_PUSH = 'bombPush'; // Ability to push bombs
 
-const POWERUP_TYPES = [POWERUP_BOMB, POWERUP_FLAME, POWERUP_SPEED];
+const POWERUP_TYPES = [POWERUP_BOMB, POWERUP_FLAME, POWERUP_SPEED, POWERUP_BOMB_PUSH];
 
 export class Powerup {
   constructor(row, col, type) {

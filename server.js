@@ -108,7 +108,7 @@ server.listen(PORT, () => {
   console.log(`Open http://localhost:${PORT} in your browser`);
   console.log(`WebSocket server ready at ws://localhost:${PORT}`);
   console.log('');
-  console.log('Simple rate limiting active - no complex anti-cheat');
+  // console.log('Simple rate limiting active - no complex anti-cheat');
 });
 
 // Make gameServer globally accessible for debugging
