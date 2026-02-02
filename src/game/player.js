@@ -33,6 +33,19 @@ export class Player {
     this.bombCount = 0;      // Currently placed bombs
     this.speedBoosts = 0;    // Number of speed power-ups collected
     
+    // Power-up timers (20 seconds each)
+    this.powerupTimers = {
+      bomb: 0,
+      flame: 0,
+      speed: 0
+    };
+    this.powerupDuration = 20; // 20 seconds
+    
+    // Base stats to reset to
+    this.baseBombs = 1;
+    this.baseRange = 2;
+    this.baseSpeed = 3;
+    
     // AI state (initialized by AIController)
     this.aiState = null;
   }
@@ -46,6 +59,9 @@ export class Player {
   }
 
   update(dt, map, gameScene) {
+    // Update powerup timers
+    this.updatePowerupTimers(dt);
+    
     // Handle respawn timer if player is dead
     if (!this.isAlive) {
       this.respawnTimer -= dt;
@@ -205,23 +221,54 @@ export class Player {
   }
 
   collectPowerup(type) {
-    switch(type) {
-      case 'bomb':
-        this.maxBombs++;
-        console.log(`Bomb power-up! Max bombs: ${this.maxBombs}`);
-        break;
-      case 'flame':
-        this.bombRange++;
-        console.log(`Flame power-up! Bomb range: ${this.bombRange}`);
-        break;
-      case 'speed':
-        this.speedBoosts++;
-        // Increase smooth movement speed modestly, cap to avoid being too fast
-        const base = 3;
-        const increment = 0.5;
-        this.speedTilesPerSec = Math.min(5, base + this.speedBoosts * increment);
-        console.log(`Speed power-up! Speed tiles/sec: ${this.speedTilesPerSec}`);
-        break;
+    // Reset timer for this powerup type
+    this.powerupTimers[type] = this.powerupDuration;
+    
+    // Apply the powerup effect
+    this.applyPowerupEffects();
+    
+    console.log(`${type.charAt(0).toUpperCase() + type.slice(1)} power-up collected! Duration: ${this.powerupDuration}s`);
+  }
+  
+  updatePowerupTimers(dt) {
+    let anyTimerChanged = false;
+    
+    for (let type in this.powerupTimers) {
+      if (this.powerupTimers[type] > 0) {
+        this.powerupTimers[type] -= dt;
+        if (this.powerupTimers[type] <= 0) {
+          this.powerupTimers[type] = 0;
+          anyTimerChanged = true;
+          console.log(`${type.charAt(0).toUpperCase() + type.slice(1)} power-up expired!`);
+        }
+      }
+    }
+    
+    // Reapply all active powerup effects
+    if (anyTimerChanged) {
+      this.applyPowerupEffects();
+    }
+  }
+  
+  applyPowerupEffects() {
+    // Reset to base stats
+    this.maxBombs = this.baseBombs;
+    this.bombRange = this.baseRange;
+    this.speedTilesPerSec = this.baseSpeed;
+    this.speedBoosts = 0;
+    
+    // Apply active powerup effects
+    if (this.powerupTimers.bomb > 0) {
+      this.maxBombs++;
+    }
+    
+    if (this.powerupTimers.flame > 0) {
+      this.bombRange++;
+    }
+    
+    if (this.powerupTimers.speed > 0) {
+      this.speedBoosts = 1;
+      this.speedTilesPerSec = Math.min(5, this.baseSpeed + 0.5);
     }
   }
 

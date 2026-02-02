@@ -134,7 +134,7 @@ const GameScene = {
       parent: gameOverContent
     });
     
-    create("p", {
+    this.gameOverMessage = create("p", {
       text: "You ran out of lives!",
       classes: "game-over-message",
       parent: gameOverContent
@@ -316,13 +316,6 @@ const GameScene = {
       const playerPos = player.getPosition();
       if (playerPos.row === row && playerPos.col === col && player.isAlive) {
         player.takeDamage();
-        
-        // Check if this was the human player and they died
-        if (player.isHuman() && player.isDead()) {
-          this.gameOver = true;
-          this.showGameOverModal();
-          console.log("GAME OVER! Human player has no lives left.");
-        }
       }
     }
 
@@ -351,8 +344,44 @@ const GameScene = {
     }
   },
   
-  showGameOverModal() {
+  showGameOverModal(message = "You ran out of lives!", title = "GAME OVER") {
+    if (this.gameOverMessage) {
+      this.gameOverMessage.textContent = message;
+    }
     this.gameOverModal.style.display = "flex";
+  },
+  
+  checkGameConditions() {
+    const humanPlayer = this.getHumanPlayer();
+    const aiPlayers = this.getAIPlayers();
+    
+    // Debug logging
+    console.log("=== Game Condition Check ===");
+    console.log("Total players:", this.players.length);
+    console.log("Human player alive:", humanPlayer && !humanPlayer.isDead());
+    console.log("AI players count:", aiPlayers.length);
+    aiPlayers.forEach((player, i) => {
+      console.log(`AI Player ${i}: lives=${player.lives}, isDead=${player.isDead()}, isAlive=${player.isAlive}`);
+    });
+    
+    // Check if human player died
+    if (humanPlayer && humanPlayer.isDead()) {
+      this.gameOver = true;
+      this.showGameOverModal("You ran out of lives!", "GAME OVER");
+      console.log("GAME OVER! Human player has no lives left.");
+      return;
+    }
+    
+    // Check if all AI players are dead (victory condition)
+    const aliveAIPlayers = aiPlayers.filter(player => !player.isDead());
+    console.log("Alive AI players:", aliveAIPlayers.length);
+    
+    if (aiPlayers.length > 0 && aliveAIPlayers.length === 0 && humanPlayer && !humanPlayer.isDead()) {
+      this.gameOver = true;
+      this.showGameOverModal("Congratulations! You defeated all opponents!", "VICTORY!");
+      console.log("VICTORY! All AI players have been eliminated.");
+      return;
+    }
   },
   
   createGameMenu(parent) {
@@ -434,6 +463,9 @@ const GameScene = {
     for (let player of this.players) {
       player.update(dt, this.map, this);
     }
+    
+    // Check win/lose conditions
+    this.checkGameConditions();
     
     // Update AI players behavior
     this.aiController.updateAllAI(dt);
