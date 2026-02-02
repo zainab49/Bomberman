@@ -283,6 +283,9 @@ export class NetworkClient {
       this.ws.close();
       this.connected = false;
     }
+    
+    // Clear stored session on intentional disconnect
+    this.disableReconnection();
   }
 }
 

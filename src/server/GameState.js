@@ -177,8 +177,21 @@ export class GameState {
     const player = this.players.get(playerId);
     if (!player || !player.isAlive) return false;
 
-    let newRow = player.row;
-    let newCol = player.col;
+    // If already moving and near the target, base the next move on the target tile
+    let baseRow = player.row;
+    let baseCol = player.col;
+    if (player.targetRow !== null || player.targetCol !== null) {
+      const nearTarget = Math.abs(player.rowPrecise - player.targetRow) < 0.1 &&
+                         Math.abs(player.colPrecise - player.targetCol) < 0.1;
+      if (!nearTarget) {
+        return false; // Too far from current target, can't change direction yet
+      }
+      baseRow = player.targetRow;
+      baseCol = player.targetCol;
+    }
+
+    let newRow = baseRow;
+    let newCol = baseCol;
 
     switch (direction) {
       case 'up': newRow--; break;
@@ -201,15 +214,6 @@ export class GameState {
     // Check if bomb at target
     if (this.isBombAt(newRow, newCol)) {
       return false;
-    }
-
-    // If already moving, allow direction change if we're close to current target
-    if (player.targetRow !== null || player.targetCol !== null) {
-      const nearTarget = Math.abs(player.rowPrecise - player.targetRow) < 0.1 && 
-                         Math.abs(player.colPrecise - player.targetCol) < 0.1;
-      if (!nearTarget) {
-        return false; // Too far from current target, can't change direction yet
-      }
     }
 
     player.targetRow = newRow;

@@ -19,6 +19,13 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // Silently handle .well-known requests (Chrome DevTools, etc)
+  if (req.url.startsWith('/.well-known/')) {
+    res.writeHead(404, { 'Content-Type': 'text/plain' });
+    res.end('Not found');
+    return;
+  }
+
   let filePath = '';
 
   // Determine file path based on request URL

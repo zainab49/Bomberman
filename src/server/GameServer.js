@@ -50,7 +50,7 @@ export class GameServer {
     // Basic rate limiting (no banning or violations)
     this.rateLimiting = {
       playerActions: new Map(), // playerId -> { lastMoveTime, lastBombTime }
-      moveDelay: 50, // Minimum 50ms between moves (very lenient)
+      moveDelay: 30, // Minimum 30ms between moves
       bombDelay: 200 // Minimum 200ms between bombs
     };
   }
@@ -195,6 +195,9 @@ export class GameServer {
           }
         }
         break;
+      case 'reconnect':
+        this.handleReconnection(playerId, payload);
+        break;
       default:
         console.warn(`[Server] Unknown message type: ${type} from Player ${playerId}`);
     }
@@ -269,6 +272,24 @@ export class GameServer {
       // Broadcast updated lobby state
       this.broadcastLobbyState();
       this.broadcastSystemMessage(`${nickname} joined the lobby.`);
+    }
+  }
+
+  /**
+   * Handle player reconnection attempt
+   */
+  handleReconnection(playerId, payload) {
+    const { sessionId, nickname, lastPlayerId } = payload;
+    console.log(`[Server] Player ${playerId} attempting to reconnect with sessionId: ${sessionId}`);
+
+    // Since we don't have persistent session storage on the server,
+    // we'll just confirm the connection and let the client rejoin the lobby
+    const ws = this.clients.get(playerId)?.ws;
+    if (ws && ws.readyState === 1) {
+      ws.send(JSON.stringify({
+        type: 'reconnectSuccess',
+        payload: { playerId, sessionId, message: 'Reconnected successfully' }
+      }));
     }
   }
 
@@ -433,6 +454,11 @@ export class GameServer {
     this.inLobby = true;
     this.gameState = new GameState();
     this.aiController = new AIController(this.gameState); // Reset AI controller
+    
+    // Clear room code and host so players can create new rooms
+    this.roomCode = null;
+    this.hostId = null;
+    this.matchType = 'normal';
   }
 
   /**
@@ -462,13 +488,16 @@ export class GameServer {
       if (this.matchType === 'teams') {
         const teamWinner = this.getTeamWinner();
         if (teamWinner) {
-          this.broadcastMessage('gameOver', { winner: `Team ${teamWinner}` });
+          this.broadcastMessage('gameOver', { winner: `Team ${teamWinner}`, endGame: true });
           this.stopGame();
         }
       } else {
         const winner = this.gameState.getWinner(this.gameMode);
         if (winner) {
-          this.broadcastMessage('gameOver', { winner: winner.nickname });
+          this.broadcastMessage('gameOver', { winner: winner.nickname, endGame: true });
+          this.stopGame();
+        } else if (this.gameState.players.size === 0) {
+          // All players disconnected during game
           this.stopGame();
         }
       }
@@ -650,14 +679,14 @@ export class GameServer {
     if (this.matchType === 'teams') {
       const teamWinner = this.getTeamWinner();
       if (teamWinner) {
-        this.broadcastMessage('gameOver', { winner: `Team ${teamWinner}` });
+        this.broadcastMessage('gameOver', { winner: `Team ${teamWinner}`, endGame: true });
         this.stopGame();
         return true;
       }
     } else {
       const winner = this.gameState.getWinner(this.gameMode);
       if (winner) {
-        this.broadcastMessage('gameOver', { winner: winner.nickname });
+        this.broadcastMessage('gameOver', { winner: winner.nickname, endGame: true });
         this.stopGame();
         return true;
       }
@@ -998,16 +1027,22 @@ export class GameServer {
   }
 
   isValidJoinCode(roomCode) {
-    if (this.hostId === null || !this.roomCode) {
-      return true;
-    }
     const code = typeof roomCode === 'string' ? roomCode.trim() : '';
+    
+    // If no game is hosted yet, allow first player (host) to join with empty code
+    if (this.hostId === null || !this.roomCode) {
+      return true; // First player joining (will create room)
+    }
+    
+    // If a room already exists, check joiner has correct code
     if (!code) {
-      return false;
+      return false; // Joining players must provide a code
     }
+    
     if (!/^\d{6}$/.test(code)) {
-      return false;
+      return false; // Must be 6 digits
     }
-    return code === this.roomCode;
+    
+    return code === this.roomCode; // Must match server's room code
   }
 }

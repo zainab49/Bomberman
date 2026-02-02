@@ -60,7 +60,17 @@ const GameSceneMultiplayer = {
     create('h2', { text: 'GAME OVER', classes: 'game-over-title', parent: content });
     this.gameOverMsg = create('p', { text: 'Winner: --', classes: 'game-over-message', parent: content });
     const btns = create('div', { classes: 'button-container', parent: content });
-    create('button', { text: 'Back to Home', classes: ['game-over-button','home-button'], parent: btns, events: { click: () => setScene(NicknameScene) } });
+    create('button', { 
+      text: 'Back to Home', 
+      classes: ['game-over-button','home-button'], 
+      parent: btns, 
+      events: { 
+        click: () => {
+          networkClient.disconnect();
+          setScene(NicknameScene);
+        }
+      } 
+    });
 
     // Network handlers
     networkClient.on('gameState', (payload) => {
@@ -438,7 +448,7 @@ const GameSceneMultiplayer = {
         : null;
 
     const now = performance.now();
-    const shouldSend = dir && (dir !== this.lastInputs.dir || (now - this.lastMoveSentAt) > 80);
+    const shouldSend = dir && (dir !== this.lastInputs.dir || (now - this.lastMoveSentAt) > 40);
     if (shouldSend) {
       networkClient.send('move', { direction: dir });
       this.lastInputs.dir = dir;
@@ -488,11 +498,17 @@ const GameSceneMultiplayer = {
       // Check if player is moving (position hasn't reached target yet)
       const isMoving = Math.abs(newRow - target.rowPrecise) > 0.0001 || Math.abs(newCol - target.colPrecise) > 0.0001;
       
-      // For local player: also animate if input is being held (responsive feedback)
-      const isLocalPlayerAnimating = (id === this.localPlayerId && currentDir) || isMoving;
+      // Also check if player is between grid cells (not on a whole number position)
+      // This catches cases where the server just sent an update
+      const isBetweenCells = (Math.abs(target.rowPrecise - Math.round(target.rowPrecise)) > 0.0001) ||
+                             (Math.abs(target.colPrecise - Math.round(target.colPrecise)) > 0.0001);
+      
+      // For local player: animate if input is being held OR moving
+      // For remote players: animate if they're moving OR between cells (smooth movement indicator)
+      const shouldAnimate = (id === this.localPlayerId && currentDir) || isMoving || isBetweenCells;
       
       // Update per-player animation time
-      if (isLocalPlayerAnimating) {
+      if (shouldAnimate) {
         const currentAnimTime = this.animationTime.get(id) || 0;
         this.animationTime.set(id, currentAnimTime + dt);
       } else {
@@ -501,7 +517,7 @@ const GameSceneMultiplayer = {
 
       const animTime = this.animationTime.get(id) || 0;
       const totalFrames = 4;
-      const frameIndex = isLocalPlayerAnimating ? Math.floor((animTime / this.frameDuration) % totalFrames) + 1 : 1;
+      const frameIndex = shouldAnimate ? Math.floor((animTime / this.frameDuration) % totalFrames) + 1 : 1;
 
       // Performance optimization: only update DOM if visual state changed
       const newTransform = `translate(${newCol * TILE_SIZE}px, ${newRow * TILE_SIZE}px)`;
@@ -548,6 +564,14 @@ const GameSceneMultiplayer = {
       this.gameOverMsg.textContent = 'Game Over';
     }
     this.gameOverModal.style.display = 'flex';
+    
+    // If this is a true game end (not just a reset), disconnect and go home after a delay
+    if (payload && payload.endGame) {
+      setTimeout(() => {
+        networkClient.disconnect();
+        setScene(NicknameScene);
+      }, 3000); // Give 3 seconds to see the winner message
+    }
   },
 
   render() {
