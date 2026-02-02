@@ -466,7 +466,7 @@ export class GameServer {
           this.stopGame();
         }
       } else {
-        const winner = this.gameState.getWinner();
+        const winner = this.gameState.getWinner(this.gameMode);
         if (winner) {
           this.broadcastMessage('gameOver', { winner: winner.nickname });
           this.stopGame();
@@ -655,14 +655,11 @@ export class GameServer {
         return true;
       }
     } else {
-      const aliveCount = Array.from(this.gameState.players.values()).filter(p => p.lives > 0).length;
-      if (aliveCount <= 1) {
-        const winner = this.gameState.getWinner();
-        if (winner) {
-          this.broadcastMessage('gameOver', { winner: winner.nickname });
-          this.stopGame();
-          return true;
-        }
+      const winner = this.gameState.getWinner(this.gameMode);
+      if (winner) {
+        this.broadcastMessage('gameOver', { winner: winner.nickname });
+        this.stopGame();
+        return true;
       }
     }
     return false;

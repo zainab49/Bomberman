@@ -37,6 +37,7 @@ export class GameState {
       colPrecise: spawnCol,
       lives: 3,
       isAlive: true,
+      isAI: false, // Default to human player
       respawnTimer: 0,
       maxBombs: 1,
       bombRange: 2,
@@ -460,11 +461,33 @@ export class GameState {
   /**
    * Check win condition
    */
-  getWinner() {
+  getWinner(gameMode = 'multiplayer') {
     const alive = Array.from(this.players.values()).filter(p => p.lives > 0);
-    if (alive.length === 1) {
-      return alive[0];
+    
+    if (gameMode === 'solo') {
+      // In solo mode: human wins if all AI are dead, no winner if human dies
+      const aliveHumans = alive.filter(p => !p.isAI);
+      const aliveAI = alive.filter(p => p.isAI);
+      
+      console.log(`[Solo Win Check] Alive humans: ${aliveHumans.length}, Alive AI: ${aliveAI.length}`);
+      
+      if (aliveHumans.length === 0) {
+        console.log(`[Solo] Human player died - Game Over`);
+        return null; // Human died, no winner (game over)
+      }
+      
+      if (aliveAI.length === 0 && aliveHumans.length > 0) {
+        console.log(`[Solo] Human player wins! All AI defeated.`);
+        return aliveHumans[0]; // Human beat all AI
+      }
+      
+      return null; // Game continues
+    } else {
+      // Multiplayer mode: last player standing wins
+      if (alive.length === 1) {
+        return alive[0];
+      }
+      return null;
     }
-    return null;
   }
 }
