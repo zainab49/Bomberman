@@ -150,7 +150,7 @@ const GameSceneMultiplayer = {
       for (let c = 0; c < COLS; c++) {
         const el = this.tileElements[r][c];
         if (!el) continue;
-        el.classList.remove('bomb', 'bomb-black', 'bomb-red', 'exploding', 'fire', 'fire-1', 'fire-2', 'powerup-bomb', 'powerup-flame', 'powerup-speed', 'powerup-bombPush', 'frame-1', 'frame-2');
+        el.classList.remove('bomb', 'bomb-black', 'bomb-red', 'exploding', 'fire', 'fire-1', 'fire-2', 'powerup-bomb', 'powerup-flame', 'powerup-speed', 'frame-1', 'frame-2');
       }
     }
 

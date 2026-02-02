@@ -32,7 +32,6 @@ export class Player {
     this.bombRange = 2;      // How far explosions reach
     this.bombCount = 0;      // Currently placed bombs
     this.speedBoosts = 0;    // Number of speed power-ups collected
-    this.hasBombPush = false; // Can push bombs
     
     // AI state (initialized by AIController)
     this.aiState = null;
