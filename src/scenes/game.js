@@ -61,7 +61,8 @@ const GameScene = {
       parent: root
     });
     this.lastLives = null;
-    this.updateLivesDisplay(this.getHumanPlayer().lives);
+    this.lastPlayersLives = new Map(); // Track all players' lives for changes
+    this.updateLivesDisplay();
     this.frameCount = 0;
     this.createGameMenu(root);
     this.bindMenuShortcut();
@@ -560,11 +561,26 @@ const GameScene = {
   },
 
   render() {
-    // Update lives display
-    const humanPlayer = this.getHumanPlayer();
-    if (humanPlayer && humanPlayer.lives !== this.lastLives) {
-      this.updateLivesDisplay(humanPlayer.lives);
-      this.lastLives = humanPlayer.lives;
+    // Update lives display for all players
+    if (this.players && this.livesDisplay) {
+      let livesChanged = false;
+      
+      // Check if any player's lives changed
+      for (let i = 0; i < this.players.length; i++) {
+        const player = this.players[i];
+        if (!player) continue;
+        
+        const lastLives = this.lastPlayersLives.get(i);
+        if (lastLives !== player.lives) {
+          livesChanged = true;
+          this.lastPlayersLives.set(i, player.lives);
+        }
+      }
+      
+      // Update display if any lives changed
+      if (livesChanged) {
+        this.updateLivesDisplay();
+      }
     }
     
     // Render all players
@@ -654,22 +670,67 @@ const GameScene = {
 
   },
 
-  updateLivesDisplay(lives) {
+  updateLivesDisplay() {
     this.livesDisplay.innerHTML = '';
 
-    const label = document.createElement('span');
-    label.className = 'lives-label';
-    label.textContent = 'Lives:';
-    this.livesDisplay.appendChild(label);
-
-    const hearts = document.createElement('span');
-    hearts.className = 'lives-hearts';
-    for (let i = 0; i < lives; i++) {
-      const heart = document.createElement('span');
-      heart.className = 'heart';
-      hearts.appendChild(heart);
+    // Create container for all players' lives
+    const livesContainer = document.createElement('div');
+    livesContainer.className = 'multiplayer-lives-container';
+    
+    // Sort players: human first, then AI players
+    const sortedPlayers = [];
+    
+    // Add human player first
+    for (let i = 0; i < this.players.length; i++) {
+      const player = this.players[i];
+      if (player && player.isHuman()) {
+        sortedPlayers.push({ player, index: i, isHuman: true });
+      }
     }
-    this.livesDisplay.appendChild(hearts);
+    
+    // Add AI players
+    for (let i = 0; i < this.players.length; i++) {
+      const player = this.players[i];
+      if (player && player.isAI()) {
+        sortedPlayers.push({ player, index: i, isHuman: false });
+      }
+    }
+
+    for (const { player, index, isHuman } of sortedPlayers) {
+      const playerLivesDiv = document.createElement('div');
+      playerLivesDiv.className = 'player-lives-row';
+      
+      // Add special styling for human player
+      if (isHuman) {
+        playerLivesDiv.classList.add('local-player');
+      }
+      
+      // Player name/type
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'player-name';
+      nameSpan.textContent = isHuman ? 'You: ' : `AI Player ${index}: `;
+      playerLivesDiv.appendChild(nameSpan);
+      
+      // Lives count as text
+      const livesSpan = document.createElement('span');
+      livesSpan.className = 'lives-count';
+      livesSpan.textContent = `${player.lives} ${player.lives === 1 ? 'life' : 'lives'}`;
+      playerLivesDiv.appendChild(livesSpan);
+      
+      // Hearts visual
+      const hearts = document.createElement('span');
+      hearts.className = 'lives-hearts';
+      for (let i = 0; i < Math.max(0, player.lives); i++) {
+        const heart = document.createElement('span');
+        heart.className = 'heart';
+        hearts.appendChild(heart);
+      }
+      playerLivesDiv.appendChild(hearts);
+      
+      livesContainer.appendChild(playerLivesDiv);
+    }
+    
+    this.livesDisplay.appendChild(livesContainer);
   }
 };
 
