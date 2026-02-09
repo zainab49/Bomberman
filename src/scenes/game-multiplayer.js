@@ -27,6 +27,7 @@ const GameSceneMultiplayer = {
     // Performance optimization: track previous visual states
     this.prevVisualStates = new Map(); // id -> {dir, frame, transform}
     this.lastLives = null;
+    this.lastPlayersLives = new Map(); // Track all players' lives for changes
     this.lastFpsSampleAt = performance.now();
     this.frameCount = 0;
     this.isPaused = false;
@@ -148,11 +149,23 @@ const GameSceneMultiplayer = {
     this.buildMapIfNeeded(state.map);
     this.updateMapBlocks(state.map); // Update blocks in case any were destroyed
 
-    // HUD lives for local player
-    const me = state.players.find(p => p.id === this.localPlayerId);
-    if (me && this.hud && me.lives !== this.lastLives) {
-      this.updateLivesDisplay(me.lives);
-      this.lastLives = me.lives;
+    // HUD lives for all players in multiplayer
+    if (state.players && this.hud) {
+      let livesChanged = false;
+      
+      // Check if any player's lives changed
+      for (const player of state.players) {
+        const lastLives = this.lastPlayersLives.get(player.id);
+        if (lastLives !== player.lives) {
+          livesChanged = true;
+          this.lastPlayersLives.set(player.id, player.lives);
+        }
+      }
+      
+      // Update display if any lives changed
+      if (livesChanged) {
+        this.updateLivesDisplay(state.players);
+      }
     }
 
     // Clear transient classes per tile (bomb/powerups/explosion frames) but keep fire animation if present
@@ -314,6 +327,7 @@ const GameSceneMultiplayer = {
     this.isMenuOpen = false;
     this.gameOverModal.style.display = 'none';
     this.lastLives = null;
+    this.lastPlayersLives.clear();
     this.lastInputs = { dir: null, space: false };
 
     if (this.mapContainer) {
@@ -332,22 +346,55 @@ const GameSceneMultiplayer = {
     this.updateMenuState();
   },
 
-  updateLivesDisplay(lives) {
+  updateLivesDisplay(players) {
     this.hud.innerHTML = '';
 
-    const label = document.createElement('span');
-    label.className = 'lives-label';
-    label.textContent = 'Lives:';
-    this.hud.appendChild(label);
+    // Create container for all players' lives
+    const livesContainer = document.createElement('div');
+    livesContainer.className = 'multiplayer-lives-container';
+    
+    // Sort players: local player first, then by ID
+    const sortedPlayers = [...players].sort((a, b) => {
+      if (a.id === this.localPlayerId) return -1;
+      if (b.id === this.localPlayerId) return 1;
+      return a.id - b.id;
+    });
 
-    const hearts = document.createElement('span');
-    hearts.className = 'lives-hearts';
-    for (let i = 0; i < lives; i++) {
-      const heart = document.createElement('span');
-      heart.className = 'heart';
-      hearts.appendChild(heart);
+    for (const player of sortedPlayers) {
+      const playerLivesDiv = document.createElement('div');
+      playerLivesDiv.className = 'player-lives-row';
+      
+      // Add special styling for local player
+      if (player.id === this.localPlayerId) {
+        playerLivesDiv.classList.add('local-player');
+      }
+      
+      // Player name/nickname
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'player-name';
+      nameSpan.textContent = `${player.nickname || `Player ${player.id}`}: `;
+      playerLivesDiv.appendChild(nameSpan);
+      
+      // Lives count as text
+      const livesSpan = document.createElement('span');
+      livesSpan.className = 'lives-count';
+      livesSpan.textContent = `${player.lives} ${player.lives === 1 ? 'life' : 'lives'}`;
+      playerLivesDiv.appendChild(livesSpan);
+      
+      // Hearts visual
+      const hearts = document.createElement('span');
+      hearts.className = 'lives-hearts';
+      for (let i = 0; i < Math.max(0, player.lives); i++) {
+        const heart = document.createElement('span');
+        heart.className = 'heart';
+        hearts.appendChild(heart);
+      }
+      playerLivesDiv.appendChild(hearts);
+      
+      livesContainer.appendChild(playerLivesDiv);
     }
-    this.hud.appendChild(hearts);
+    
+    this.hud.appendChild(livesContainer);
   },
 
   createChatPanel(parent) {

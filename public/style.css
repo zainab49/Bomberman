@@ -521,6 +521,50 @@ body::after {
   filter: drop-shadow(0 0 6px rgba(255, 107, 107, 0.6));
 }
 
+/* Multiplayer Lives Display */
+.multiplayer-lives-container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.player-lives-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(15, 36, 24, 0.3);
+  border: 1px solid rgba(155, 244, 193, 0.2);
+}
+
+.player-lives-row.local-player {
+  background: rgba(155, 244, 193, 0.1);
+  border-color: var(--fae-glow);
+  box-shadow: 0 0 8px rgba(155, 244, 193, 0.3);
+}
+
+.player-name {
+  font-weight: bold;
+  min-width: 120px;
+  color: var(--fae-bloom);
+}
+
+.local-player .player-name {
+  color: var(--fae-glow);
+}
+
+.lives-count {
+  font-weight: normal;
+  margin-right: 4px;
+  color: var(--mist);
+}
+
+.local-player .lives-count {
+  color: var(--fae-glow);
+}
+
 .fps-display {
   position: fixed;
   top: 16px;

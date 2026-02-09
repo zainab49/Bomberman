@@ -355,14 +355,18 @@ const GameScene = {
     const humanPlayer = this.getHumanPlayer();
     const aiPlayers = this.getAIPlayers();
     
-    // Debug logging
-    console.log("=== Game Condition Check ===");
-    console.log("Total players:", this.players.length);
-    console.log("Human player alive:", humanPlayer && !humanPlayer.isDead());
-    console.log("AI players count:", aiPlayers.length);
-    aiPlayers.forEach((player, i) => {
-      console.log(`AI Player ${i}: lives=${player.lives}, isDead=${player.isDead()}, isAlive=${player.isAlive}`);
-    });
+    // Only debug log occasionally to avoid spam
+    this.debugCounter = (this.debugCounter || 0) + 1;
+    const shouldDebug = this.debugCounter % 180 === 0; // Log every 3 seconds at 60 FPS
+    
+    if (shouldDebug) {
+      console.log("=== Game Condition Check ===");
+      console.log("AI players count:", aiPlayers.length);
+      console.log("Human player alive:", humanPlayer && !humanPlayer.isDead());
+      aiPlayers.forEach((player, i) => {
+        console.log(`AI Player ${i}: lives=${player.lives}, isDead=${player.isDead()}`);
+      });
+    }
     
     // Check if human player died
     if (humanPlayer && humanPlayer.isDead()) {
@@ -374,7 +378,10 @@ const GameScene = {
     
     // Check if all AI players are dead (victory condition)
     const aliveAIPlayers = aiPlayers.filter(player => !player.isDead());
-    console.log("Alive AI players:", aliveAIPlayers.length);
+    
+    if (shouldDebug) {
+      console.log("Alive AI players:", aliveAIPlayers.length);
+    }
     
     if (aiPlayers.length > 0 && aliveAIPlayers.length === 0 && humanPlayer && !humanPlayer.isDead()) {
       this.gameOver = true;
