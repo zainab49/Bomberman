@@ -47,6 +47,7 @@ export class GameState {
       isMoving: false,
       targetRow: null,
       targetCol: null,
+      queuedDirection: null, // Input queuing for responsive movement
       teamId: null,
     };
 
@@ -177,21 +178,38 @@ export class GameState {
     const player = this.players.get(playerId);
     if (!player || !player.isAlive) return false;
 
-    // If already moving and near the target, base the next move on the target tile
-    let baseRow = player.row;
-    let baseCol = player.col;
-    if (player.targetRow !== null || player.targetCol !== null) {
-      const nearTarget = Math.abs(player.rowPrecise - player.targetRow) < 0.1 &&
-                         Math.abs(player.colPrecise - player.targetCol) < 0.1;
-      if (!nearTarget) {
-        return false; // Too far from current target, can't change direction yet
-      }
-      baseRow = player.targetRow;
-      baseCol = player.targetCol;
+    // Only update queue if:
+    // 1. Not currently moving, OR
+    // 2. Direction is different from the current movement direction
+    const isMoving = player.targetRow !== null || player.targetCol !== null;
+    const isDifferentDirection = direction !== player.lastMoveDir;
+    
+    if (isMoving && !isDifferentDirection) {
+      // Same direction while already moving - ignore to prevent double execution
+      return false;
     }
 
-    let newRow = baseRow;
-    let newCol = baseCol;
+    // Queue the direction for responsive movement
+    player.queuedDirection = direction;
+    return true;
+  }
+
+  /**
+   * Process queued movement for a player
+   * Called during game tick to execute queued directions
+   */
+  processPlayerMovement(playerId) {
+    const player = this.players.get(playerId);
+    if (!player || !player.isAlive || !player.queuedDirection) return false;
+
+    // Only attempt move if we've arrived at the previous target
+    if (player.targetRow !== null || player.targetCol !== null) {
+      return false; // Still moving, can't queue another
+    }
+
+    const direction = player.queuedDirection;
+    let newRow = player.row;
+    let newCol = player.col;
 
     switch (direction) {
       case 'up': newRow--; break;
@@ -220,6 +238,7 @@ export class GameState {
     player.targetCol = newCol;
     player.lastMoveDir = direction;
     player.isMoving = true;
+    player.queuedDirection = null; // Clear after processing
     return true;
   }
 
@@ -363,6 +382,7 @@ export class GameState {
       player.colPrecise = spawnCol;
       player.targetRow = null;
       player.targetCol = null;
+      player.queuedDirection = null;
       player.lastMoveDir = 'down';
     } else {
       player.isAlive = false;
@@ -379,6 +399,7 @@ export class GameState {
         if (player.respawnTimer <= 0) {
           player.isAlive = true;
           player.respawnTimer = 0;
+          player.queuedDirection = null; // Clear queued input on respawn
         }
       }
     }

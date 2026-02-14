@@ -18,7 +18,9 @@ export class Player {
     this.targetRow = null;
     this.targetCol = null;
     this.timeSinceLastMove = 0;
-    this.lastBombPos = null;
+    
+    // Input queuing for responsive movement
+    this.queuedDirection = null; // Direction queued from player input
     this.lives = 3;          // Player starts with 3 lives
     this.isAlive = true;     // Track if player is currently alive
     this.respawnTimer = 0;   // Timer for respawn delay
@@ -73,62 +75,41 @@ export class Player {
 
     this.timeSinceLastMove += dt;
     
-    let newRow = this.row;
-    let newCol = this.col;
-    let attemptedMove = false;
-
-    // Movement input and target selection (one direction only)
-    if (!this.targetRow && !this.targetCol) {
-      if (this.isHuman()) {
-        // Human player: keyboard input
-        if (isKeyDown('w')) {
-          newRow--;
-          attemptedMove = true;
-          this.lastMoveDir = 'up';
-        } else if (isKeyDown('s')) {
-          newRow++;
-          attemptedMove = true;
-          this.lastMoveDir = 'down';
-        } else if (isKeyDown('a')) {
-          newCol--;
-          attemptedMove = true;
-          this.lastMoveDir = 'left';
-        } else if (isKeyDown('d')) {
-          newCol++;
-          attemptedMove = true;
-          this.lastMoveDir = 'right';
-        }
-      } else if (this.isAI() && this.aiState && this.aiState.currentDirection) {
-        // AI player: use AI controller decision
-        const direction = this.aiState.currentDirection;
-        if (direction === 'up') {
-          newRow--;
-          this.lastMoveDir = 'up';
-        } else if (direction === 'down') {
-          newRow++;
-          this.lastMoveDir = 'down';
-        } else if (direction === 'left') {
-          newCol--;
-          this.lastMoveDir = 'left';
-        } else if (direction === 'right') {
-          newCol++;
-          this.lastMoveDir = 'right';
-        }
-        attemptedMove = true;
+    // STEP 1: Read input and queue direction
+    if (this.isHuman()) {
+      // Human player: keyboard input
+      if (isKeyDown('w')) {
+        this.queuedDirection = 'up';
+      } else if (isKeyDown('s')) {
+        this.queuedDirection = 'down';
+      } else if (isKeyDown('a')) {
+        this.queuedDirection = 'left';
+      } else if (isKeyDown('d')) {
+        this.queuedDirection = 'right';
+      } else {
+        this.queuedDirection = null; // No input
       }
+    } else if (this.isAI() && this.aiState && this.aiState.currentDirection) {
+      // AI player: use AI controller decision
+      this.queuedDirection = this.aiState.currentDirection;
+    }
 
-      if (attemptedMove) {
-        if (isWalkable(map, newRow, newCol) && !gameScene.isBombAt(newRow, newCol)) {
-          this.targetRow = newRow;
-          this.targetCol = newCol;
-        }
+    // STEP 2: Try to start moving or continue with queued direction
+    if (!this.targetRow && !this.targetCol && this.queuedDirection) {
+      // No active target and we have a queued direction - try to set new target
+      const targetCell = this._getTargetCell(this.queuedDirection);
+      if (targetCell && isWalkable(map, targetCell.row, targetCell.col) && !gameScene.isBombAt(targetCell.row, targetCell.col)) {
+        this.targetRow = targetCell.row;
+        this.targetCol = targetCell.col;
+        this.lastMoveDir = this.queuedDirection;
       }
     }
 
-    // Smoothly move toward target if set
+    // STEP 3: Smoothly move toward target if set
     if (this.targetRow !== null && this.targetCol !== null) {
       this.isMoving = true;
       const speed = this.speedTilesPerSec * dt; // tiles per frame
+      
       if (this.targetRow !== this.rowPrecise) {
         const dir = this.targetRow > this.rowPrecise ? 1 : -1;
         const remaining = Math.abs(this.targetRow - this.rowPrecise);
@@ -141,7 +122,7 @@ export class Player {
         this.colPrecise += dir * step;
       }
 
-      // Arrived at target
+      // STEP 4: Check if arrived at target
       if (Math.abs(this.rowPrecise - this.targetRow) < 0.0001 && Math.abs(this.colPrecise - this.targetCol) < 0.0001) {
         this.rowPrecise = this.targetRow;
         this.colPrecise = this.targetCol;
@@ -149,17 +130,31 @@ export class Player {
         this.col = this.targetCol;
         this.targetRow = null;
         this.targetCol = null;
-
-        // Clear lastBombPos if we've moved away
-        if (this.lastBombPos && (this.lastBombPos.row !== this.row || this.lastBombPos.col !== this.col)) {
-          this.lastBombPos = null;
-        }
-
-        // Next tick will handle continuing movement if input remains
+        // Queued input will be processed in next frame at STEP 2
       }
     } else {
       this.isMoving = false;
     }
+  }
+
+  /**
+   * Get target cell for a given direction (grid-based)
+   */
+  _getTargetCell(direction) {
+    let newRow = this.row;
+    let newCol = this.col;
+
+    if (direction === 'up') {
+      newRow--;
+    } else if (direction === 'down') {
+      newRow++;
+    } else if (direction === 'left') {
+      newCol--;
+    } else if (direction === 'right') {
+      newCol++;
+    }
+
+    return { row: newRow, col: newCol };
   }
 
   getPosition() {
@@ -211,8 +206,10 @@ export class Player {
     this.col = this.spawnCol;
     this.rowPrecise = this.spawnRow;
     this.colPrecise = this.spawnCol;
-    this.lastBombPos = null;
     this.lastMoveDir = 'down';
+    this.queuedDirection = null;
+    this.targetRow = null;
+    this.targetCol = null;
     console.log(`Player respawned! Lives: ${this.lives}`);
   }
 

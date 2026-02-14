@@ -609,7 +609,12 @@ export class GameServer {
       this.aiController.updateAllAI(dt);
     }
 
-    // Update player movement (critical - every frame)
+    // Process queued player movements (input processing)
+    for (const [playerId] of this.gameState.players) {
+      this.gameState.processPlayerMovement(playerId);
+    }
+
+    // Update player movement (smooth animation)
     for (const [playerId] of this.gameState.players) {
       this.gameState.updatePlayerMovement(playerId, dt);
     }
