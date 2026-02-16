@@ -711,6 +711,17 @@ body::after {
 .tile.player.frame-3, .player-sprite.frame-3 { background-position-x: -90px; }
 .tile.player.frame-4, .player-sprite.frame-4 { background-position-x: -135px; }
 
+/* Invulnerability blinking animation - post-respawn protection */
+@keyframes invulnerability-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+.player-sprite.invulnerable,
+.tile.player.invulnerable {
+  animation: invulnerability-blink 0.15s infinite;
+}
+
 .tile.bomb {
   background-size: 45px 45px;
   background-repeat: no-repeat;

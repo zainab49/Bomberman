@@ -215,7 +215,9 @@ const GameSceneMultiplayer = {
       this.serverPositions.set(p.id, {
         rowPrecise: p.rowPrecise,
         colPrecise: p.colPrecise,
-        lastMoveDir: p.lastMoveDir
+        lastMoveDir: p.lastMoveDir,
+        invulnerabilityTimer: p.invulnerabilityTimer || 0,
+        isAlive: p.isAlive
       });
 
       // Create sprite element if new player
@@ -226,6 +228,11 @@ const GameSceneMultiplayer = {
           parent: this.mapContainer,
         });
         this.playerSprites.set(p.id, el);
+        this.displayPositions.set(p.id, { rowPrecise: p.rowPrecise, colPrecise: p.colPrecise });
+      }
+
+      // Immediately snap dead players to spawn position (no interpolation)
+      if (!p.isAlive) {
         this.displayPositions.set(p.id, { rowPrecise: p.rowPrecise, colPrecise: p.colPrecise });
       }
     }
@@ -620,12 +627,25 @@ const GameSceneMultiplayer = {
 
       // Performance optimization: only update DOM if visual state changed
       const newTransform = `translate(${newCol * TILE_SIZE}px, ${newRow * TILE_SIZE}px)`;
+      const isInvulnerable = target.invulnerabilityTimer > 0;
+      const isDead = !target.isAlive;
       const prevState = this.prevVisualStates.get(id);
       
       if (!prevState || 
           prevState.dir !== target.lastMoveDir || 
           prevState.frame !== frameIndex || 
-          prevState.transform !== newTransform) {
+          prevState.transform !== newTransform ||
+          prevState.invuln !== isInvulnerable ||
+          prevState.dead !== isDead) {
+        
+        // Hide dead players (death animation phase)
+        if (!prevState || prevState.dead !== isDead) {
+          if (isDead) {
+            el.style.display = 'none';
+          } else {
+            el.style.display = 'block';
+          }
+        }
         
         // Only remove/add classes that actually changed
         if (!prevState || prevState.dir !== target.lastMoveDir) {
@@ -641,12 +661,23 @@ const GameSceneMultiplayer = {
         if (!prevState || prevState.transform !== newTransform) {
           el.style.transform = newTransform;
         }
+
+        // Add/remove invulnerability blinking class
+        if (!prevState || prevState.invuln !== isInvulnerable) {
+          if (isInvulnerable) {
+            el.classList.add('invulnerable');
+          } else {
+            el.classList.remove('invulnerable');
+          }
+        }
         
         // Cache the new visual state
         this.prevVisualStates.set(id, {
           dir: target.lastMoveDir,
           frame: frameIndex,
-          transform: newTransform
+          transform: newTransform,
+          invuln: isInvulnerable,
+          dead: isDead
         });
       }
 

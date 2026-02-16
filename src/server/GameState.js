@@ -39,6 +39,7 @@ export class GameState {
       isAlive: true,
       isAI: false, // Default to human player
       respawnTimer: 0,
+      invulnerabilityTimer: 0, // Post-respawn protection timer
       maxBombs: 1,
       bombRange: 2,
       bombCount: 0,
@@ -387,10 +388,17 @@ export class GameState {
    */
   checkExplosionHit(row, col) {
     for (const [, player] of this.players) {
-      if (player.isAlive && player.row === row && player.col === col) {
+      if (player.isAlive && !this.isPlayerInvulnerable(player) && player.row === row && player.col === col) {
         this.damagePlayer(player.id);
       }
     }
+  }
+
+  /**
+   * Check if a player is invulnerable (post-respawn protection)
+   */
+  isPlayerInvulnerable(player) {
+    return player.invulnerabilityTimer > 0;
   }
 
   /**
@@ -402,8 +410,9 @@ export class GameState {
 
     player.lives--;
     if (player.lives > 0) {
+      // Start death animation phase (0.5 seconds)
       player.isAlive = false;
-      player.respawnTimer = 2.0;
+      player.respawnTimer = 0.5;
 
       // Reposition to spawn
       const { spawnRow, spawnCol } = this.getSpawnPosition(
@@ -416,6 +425,7 @@ export class GameState {
       player.targetRow = null;
       player.targetCol = null;
       player.queuedDirection = null;
+      player.alternateQueuedDirection = null;
       player.lastMoveDir = 'down';
     } else {
       player.isAlive = false;
@@ -423,21 +433,28 @@ export class GameState {
   }
 
   /**
-   * Update respawn timers
+   * Update respawn timers and invulnerability
    */
   updateRespawns(dt) {
     for (const [, player] of this.players) {
+      // Phase 1: Death animation (respawnTimer > 0, player not alive)
       if (!player.isAlive && player.lives > 0) {
         player.respawnTimer -= dt;
         if (player.respawnTimer <= 0) {
+          // Transition to Phase 2: Respawn with invulnerability (1.5 seconds of blinking protection)
           player.isAlive = true;
+          player.invulnerabilityTimer = 1.5;
           player.respawnTimer = 0;
           player.queuedDirection = null; // Clear queued input on respawn
         }
       }
+      
+      // Phase 2: Invulnerability countdown (post-respawn protection)
+      if (player.isAlive && player.invulnerabilityTimer > 0) {
+        player.invulnerabilityTimer -= dt;
+      }
     }
   }
-
   /**
    * Update and clear expired explosions
    */
@@ -503,6 +520,7 @@ export class GameState {
         colPrecise: p.colPrecise,
         lives: p.lives,
         isAlive: p.isAlive,
+        invulnerabilityTimer: p.invulnerabilityTimer,
         lastMoveDir: p.lastMoveDir,
         teamId: p.teamId || null,
         maxBombs: p.maxBombs,

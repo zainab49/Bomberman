@@ -24,7 +24,8 @@ export class Player {
     this.alternateQueuedDirection = null; // Fallback direction when two buttons pressed
     this.lives = 3;          // Player starts with 3 lives
     this.isAlive = true;     // Track if player is currently alive
-    this.respawnTimer = 0;   // Timer for respawn delay
+    this.respawnTimer = 0;   // Timer for respawn delay (death animation phase)
+    this.invulnerabilityTimer = 0;  // Timer for post-respawn invulnerability
     this.spawnRow = row;     // Remember spawn position
     this.spawnCol = col;     // Remember spawn position
     this.lastMoveDir = 'down';
@@ -61,17 +62,26 @@ export class Player {
     return this.type === 'ai';
   }
 
+  isInvulnerable() {
+    return this.invulnerabilityTimer > 0;
+  }
+
   update(dt, map, gameScene) {
     // Update powerup timers
     this.updatePowerupTimers(dt);
     
-    // Handle respawn timer if player is dead
+    // Handle respawn timer if player is dead (death animation phase)
     if (!this.isAlive) {
       this.respawnTimer -= dt;
       if (this.respawnTimer <= 0) {
-        this.respawn();
+        this.respawn(); // Begin invulnerability phase
       }
       return; // Don't process movement while dead
+    }
+
+    // Countdown invulnerability timer (post-respawn protection)
+    if (this.invulnerabilityTimer > 0) {
+      this.invulnerabilityTimer -= dt;
     }
 
     this.timeSinceLastMove += dt;
@@ -223,9 +233,9 @@ export class Player {
     console.log(`Player hit! Lives remaining: ${this.lives}`);
     
     if (this.lives > 0) {
-      // Player dies but has lives left - start respawn process
+      // Player dies but has lives left - start death animation phase (0.5s)
       this.isAlive = false;
-      this.respawnTimer = 2.0; // 2 second respawn delay
+      this.respawnTimer = 0.5; // 0.5 second death animation
       // Immediately reposition to spawn and show dead visual
       this.rowPrecise = this.spawnRow;
       this.colPrecise = this.spawnCol;
@@ -246,7 +256,9 @@ export class Player {
   respawn() {
     if (this.lives <= 0) return; // Can't respawn if no lives left
     
+    // Begin invulnerability phase (1.5 seconds of blinking protection)
     this.isAlive = true;
+    this.invulnerabilityTimer = 1.5;
     this.row = this.spawnRow;
     this.col = this.spawnCol;
     this.rowPrecise = this.spawnRow;

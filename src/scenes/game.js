@@ -315,7 +315,7 @@ const GameScene = {
     // Check if any player is on this tile
     for (let player of this.players) {
       const playerPos = player.getPosition();
-      if (playerPos.row === row && playerPos.col === col && player.isAlive) {
+      if (playerPos.row === row && playerPos.col === col && player.isAlive && !player.isInvulnerable()) {
         player.takeDamage();
       }
     }
@@ -613,6 +613,11 @@ const GameScene = {
         `player-dir-${playerDir}`,
         frameClass
       ];
+      
+      // Add blinking class during invulnerability
+      if (player.isInvulnerable()) {
+        playerClasses.push('invulnerable');
+      }
       
       // Update sprite classes and position
       sprite.className = playerClasses.join(' ');
