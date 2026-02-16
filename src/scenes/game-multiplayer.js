@@ -244,6 +244,13 @@ const GameSceneMultiplayer = {
   },
 
   createGameMenu(parent) {
+    // Add menu info label at top-right corner
+    this.menuInfo = create('div', {
+      classes: 'menu-info',
+      parent: parent,
+      html: 'Menu <span class="key-hint">ESC</span>'
+    });
+
     this.menu = create('div', { classes: 'game-menu', parent });
     this.startButton = create('button', {
       text: 'Start',
@@ -486,18 +493,63 @@ const GameSceneMultiplayer = {
     }
     const isChatFocused = this.chatInput && document.activeElement === this.chatInput;
 
-    // Send movement input to server (WASD controls)
-    const dir = isChatFocused ? null
-      : isKeyDown('w') ? 'up'
-        : isKeyDown('s') ? 'down'
-        : isKeyDown('a') ? 'left'
-        : isKeyDown('d') ? 'right'
+    // Get local player's current display position
+    const localPlayer = this.playerSprites.get(this.localPlayerId);
+    const localDisplayPos = this.displayPositions.get(this.localPlayerId);
+    
+    // Check if local player is grid-aligned (at tile center)
+    let isGridAligned = true;
+    if (localDisplayPos) {
+      const rowOffset = Math.abs(localDisplayPos.rowPrecise - Math.round(localDisplayPos.rowPrecise));
+      const colOffset = Math.abs(localDisplayPos.colPrecise - Math.round(localDisplayPos.colPrecise));
+      isGridAligned = rowOffset < 0.0001 && colOffset < 0.0001;
+    }
+
+    // Detect all currently pressed directions
+    const dirsPressed = {
+      w: !isChatFocused && isKeyDown('w'),
+      s: !isChatFocused && isKeyDown('s'),
+      a: !isChatFocused && isKeyDown('a'),
+      d: !isChatFocused && isKeyDown('d')
+    };
+
+    // Determine direction based on grid alignment and key presses
+    let dir = null;
+    let alternateDir = null;
+    if (isGridAligned) {
+      // Grid-aligned: detect all pressed and allow alternates
+      dir = dirsPressed.w ? 'up'
+        : dirsPressed.s ? 'down'
+        : dirsPressed.a ? 'left'
+        : dirsPressed.d ? 'right'
         : null;
+
+      // Determine alternate direction (for two-button presses)
+      if (dir) {
+        // Primary direction detected, check for secondary
+        if (dir !== 'up' && dirsPressed.w) alternateDir = 'up';
+        else if (dir !== 'down' && dirsPressed.s) alternateDir = 'down';
+        else if (dir !== 'left' && dirsPressed.a) alternateDir = 'left';
+        else if (dir !== 'right' && dirsPressed.d) alternateDir = 'right';
+      }
+    } else {
+      // Mid-tile: maintain current direction if still pressed, otherwise no input
+      if (this.lastInputs.dir === 'up' && dirsPressed.w) dir = 'up';
+      else if (this.lastInputs.dir === 'down' && dirsPressed.s) dir = 'down';
+      else if (this.lastInputs.dir === 'left' && dirsPressed.a) dir = 'left';
+      else if (this.lastInputs.dir === 'right' && dirsPressed.d) dir = 'right';
+      else dir = null; // Stop if momentum key is released
+    }
 
     const now = performance.now();
     const shouldSend = dir && (dir !== this.lastInputs.dir || (now - this.lastMoveSentAt) > 40);
     if (shouldSend) {
-      networkClient.send('move', { direction: dir });
+      // Send primary direction and alternate if different
+      const movePayload = { direction: dir };
+      if (alternateDir && alternateDir !== dir) {
+        movePayload.alternateDirection = alternateDir;
+      }
+      networkClient.send('move', movePayload);
       this.lastInputs.dir = dir;
       this.lastMoveSentAt = now;
     }

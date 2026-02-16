@@ -393,6 +393,13 @@ const GameScene = {
   },
   
   createGameMenu(parent) {
+    // Add menu info label at top-right corner
+    this.menuInfo = create('div', {
+      classes: 'menu-info',
+      parent: parent,
+      html: 'Menu <span class="key-hint">ESC</span>'
+    });
+
     this.menu = create('div', { classes: 'game-menu', parent });
     this.startButton = create('button', {
       text: 'Start',

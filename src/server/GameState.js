@@ -48,6 +48,7 @@ export class GameState {
       targetRow: null,
       targetCol: null,
       queuedDirection: null, // Input queuing for responsive movement
+      alternateQueuedDirection: null, // Fallback direction if primary is blocked
       teamId: null,
     };
 
@@ -174,7 +175,7 @@ export class GameState {
   /**
    * Move player toward target tile if walkable
    */
-  movePlayer(playerId, direction) {
+  movePlayer(playerId, direction, alternateDirection = null) {
     const player = this.players.get(playerId);
     if (!player || !player.isAlive) return false;
 
@@ -189,14 +190,16 @@ export class GameState {
       return false;
     }
 
-    // Queue the direction for responsive movement
+    // Queue the primary direction and alternate for responsive movement with fallback
     player.queuedDirection = direction;
+    player.alternateQueuedDirection = alternateDirection;
     return true;
   }
 
   /**
    * Process queued movement for a player
    * Called during game tick to execute queued directions
+   * Tries alternate direction if primary is blocked
    */
   processPlayerMovement(playerId) {
     const player = this.players.get(playerId);
@@ -207,7 +210,37 @@ export class GameState {
       return false; // Still moving, can't queue another
     }
 
-    const direction = player.queuedDirection;
+    // Try primary direction first
+    let direction = player.queuedDirection;
+    if (!this._tryMoveInDirection(player, direction)) {
+      // Primary direction blocked, try alternate if available
+      if (player.alternateQueuedDirection && player.alternateQueuedDirection !== direction) {
+        direction = player.alternateQueuedDirection;
+        if (!this._tryMoveInDirection(player, direction)) {
+          // Both directions blocked, clear the queue
+          player.queuedDirection = null;
+          player.alternateQueuedDirection = null;
+          return false;
+        }
+      } else {
+        // No alternate or same as primary, just fail
+        player.queuedDirection = null;
+        player.alternateQueuedDirection = null;
+        return false;
+      }
+    }
+
+    // Clear queue after successful move
+    player.queuedDirection = null;
+    player.alternateQueuedDirection = null;
+    return true;
+  }
+
+  /**
+   * Helper: Try to move player in a specific direction
+   * Returns true if move was executed, false if blocked
+   */
+  _tryMoveInDirection(player, direction) {
     let newRow = player.row;
     let newCol = player.col;
 
@@ -234,11 +267,11 @@ export class GameState {
       return false;
     }
 
+    // Move is valid, execute it
     player.targetRow = newRow;
     player.targetCol = newCol;
     player.lastMoveDir = direction;
     player.isMoving = true;
-    player.queuedDirection = null; // Clear after processing
     return true;
   }
 

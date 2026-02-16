@@ -183,7 +183,7 @@ export class GameServer {
         if (!this.inLobby) {
           // Simple rate limiting
           if (this.validateMoveAction(playerId, payload.direction, payload.timestamp)) {
-            this.gameState.movePlayer(playerId, payload.direction);
+            this.gameState.movePlayer(playerId, payload.direction, payload.alternateDirection);
           }
         }
         break;
@@ -609,14 +609,14 @@ export class GameServer {
       this.aiController.updateAllAI(dt);
     }
 
-    // Process queued player movements (input processing)
-    for (const [playerId] of this.gameState.players) {
-      this.gameState.processPlayerMovement(playerId);
-    }
-
-    // Update player movement (smooth animation)
+    // FIRST: Update player movement animation (completes moves and centers at grid)
     for (const [playerId] of this.gameState.players) {
       this.gameState.updatePlayerMovement(playerId, dt);
+    }
+
+    // SECOND: Process queued player movements (executes after position is centered)
+    for (const [playerId] of this.gameState.players) {
+      this.gameState.processPlayerMovement(playerId);
     }
 
     // Update bombs (critical timing)

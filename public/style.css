@@ -48,8 +48,8 @@ body {
 /* FPS Counter Styles */
 .fps-counter {
   position: fixed;
-  top: 10px;
-  right: 10px;
+  bottom: 10px;
+  left: 10px;
   background: rgba(0, 0, 0, 0.8);
   color: var(--fae-glow);
   padding: 8px 12px;
@@ -1626,6 +1626,35 @@ body::after {
   width: 100%;
   box-sizing: border-box;
   padding: 20px;
+}
+
+.menu-info {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 39;
+  font-size: 0.85rem;
+  font-weight: bold;
+  color: var(--fae-glow);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 8px 12px;
+  background: rgba(15, 36, 24, 0.6);
+  border: 2px solid rgba(155, 244, 193, 0.4);
+  border-radius: 4px;
+  transition: all 0.3s ease;
+  pointer-events: none;
+}
+
+.menu-info .key-hint {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 8px;
+  background: rgba(155, 244, 193, 0.2);
+  border: 1.5px solid rgba(155, 244, 193, 0.6);
+  border-radius: 3px;
+  font-weight: 600;
+  color: var(--fae-bloom);
 }
 
 .game-menu {

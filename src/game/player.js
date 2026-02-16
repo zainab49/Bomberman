@@ -21,6 +21,7 @@ export class Player {
     
     // Input queuing for responsive movement
     this.queuedDirection = null; // Direction queued from player input
+    this.alternateQueuedDirection = null; // Fallback direction when two buttons pressed
     this.lives = 3;          // Player starts with 3 lives
     this.isAlive = true;     // Track if player is currently alive
     this.respawnTimer = 0;   // Timer for respawn delay
@@ -75,33 +76,75 @@ export class Player {
 
     this.timeSinceLastMove += dt;
     
-    // STEP 1: Read input and queue direction
+    // STEP 1: Read input and queue direction(s)
     if (this.isHuman()) {
-      // Human player: keyboard input
-      if (isKeyDown('w')) {
-        this.queuedDirection = 'up';
-      } else if (isKeyDown('s')) {
-        this.queuedDirection = 'down';
-      } else if (isKeyDown('a')) {
-        this.queuedDirection = 'left';
-      } else if (isKeyDown('d')) {
-        this.queuedDirection = 'right';
-      } else {
-        this.queuedDirection = null; // No input
+      // Human player: keyboard input with multi-key detection
+      const rowOffset = Math.abs(this.rowPrecise - Math.round(this.row));
+      const colOffset = Math.abs(this.colPrecise - Math.round(this.col));
+      const isGridAligned = rowOffset < 0.0001 && colOffset < 0.0001;
+
+      // Check which keys are pressed
+      const keysPressed = {
+        w: isKeyDown('w'),
+        s: isKeyDown('s'),
+        a: isKeyDown('a'),
+        d: isKeyDown('d')
+      };
+
+      // Count pressed keys and determine primary and alternate
+      const pressedCount = Object.values(keysPressed).filter(v => v).length;
+
+      if (pressedCount === 0) {
+        this.queuedDirection = null;
+        this.alternateQueuedDirection = null;
+      } else if (isGridAligned || !this.targetRow || !this.targetCol) {
+        // Only process new directions at grid alignment or when no active target
+        // Determine primary direction with priority: s > d > w > a
+        if (keysPressed.s) {
+          this.queuedDirection = 'down';
+        } else if (keysPressed.d) {
+          this.queuedDirection = 'right';
+        } else if (keysPressed.w) {
+          this.queuedDirection = 'up';
+        } else if (keysPressed.a) {
+          this.queuedDirection = 'left';
+        }
+
+        // Determine alternate direction (for two-button presses)
+        this.alternateQueuedDirection = null;
+        if (pressedCount >= 2) {
+          if (this.queuedDirection !== 'down' && keysPressed.s) this.alternateQueuedDirection = 'down';
+          else if (this.queuedDirection !== 'right' && keysPressed.d) this.alternateQueuedDirection = 'right';
+          else if (this.queuedDirection !== 'up' && keysPressed.w) this.alternateQueuedDirection = 'up';
+          else if (this.queuedDirection !== 'left' && keysPressed.a) this.alternateQueuedDirection = 'left';
+        }
       }
     } else if (this.isAI() && this.aiState && this.aiState.currentDirection) {
       // AI player: use AI controller decision
       this.queuedDirection = this.aiState.currentDirection;
+      this.alternateQueuedDirection = null;
     }
 
     // STEP 2: Try to start moving or continue with queued direction
     if (!this.targetRow && !this.targetCol && this.queuedDirection) {
       // No active target and we have a queued direction - try to set new target
-      const targetCell = this._getTargetCell(this.queuedDirection);
+      let directionToTry = this.queuedDirection;
+      
+      // Try primary direction
+      const targetCell = this._getTargetCell(directionToTry);
       if (targetCell && isWalkable(map, targetCell.row, targetCell.col) && !gameScene.isBombAt(targetCell.row, targetCell.col)) {
         this.targetRow = targetCell.row;
         this.targetCol = targetCell.col;
-        this.lastMoveDir = this.queuedDirection;
+        this.lastMoveDir = directionToTry;
+      } else if (this.alternateQueuedDirection) {
+        // Primary direction blocked, try alternate
+        directionToTry = this.alternateQueuedDirection;
+        const altTargetCell = this._getTargetCell(directionToTry);
+        if (altTargetCell && isWalkable(map, altTargetCell.row, altTargetCell.col) && !gameScene.isBombAt(altTargetCell.row, altTargetCell.col)) {
+          this.targetRow = altTargetCell.row;
+          this.targetCol = altTargetCell.col;
+          this.lastMoveDir = directionToTry;
+        }
       }
     }
 
@@ -191,6 +234,8 @@ export class Player {
       this.lastMoveDir = 'down';
       this.targetRow = null;
       this.targetCol = null;
+      this.queuedDirection = null;
+      this.alternateQueuedDirection = null;
     } else {
       // Game over for this player
       console.log("Game Over!");
@@ -208,6 +253,7 @@ export class Player {
     this.colPrecise = this.spawnCol;
     this.lastMoveDir = 'down';
     this.queuedDirection = null;
+    this.alternateQueuedDirection = null;
     this.targetRow = null;
     this.targetCol = null;
     console.log(`Player respawned! Lives: ${this.lives}`);
