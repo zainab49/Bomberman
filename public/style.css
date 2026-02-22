@@ -1459,7 +1459,9 @@ body::after {
   flex-direction: column;
   gap: 2rem;
   width: 100%;
-  max-width: 600px;
+  max-width: 100%;
+  margin: 0 auto;
+  align-items: center;
 }
 
 .players-panel {
@@ -2116,61 +2118,88 @@ body::after {
   flex-direction: column;
   align-items: center;
   gap: 1.5rem;
-  padding: 2rem;
-  background: rgba(31, 63, 43, 0.5);
-  border: 3px solid var(--forest-glade);
-  border-radius: 10px;
+  padding: 3rem 2rem;
+  background: var(--forest-deep);
+  border: 6px solid var(--fae-glow);
+  width: 75vw;
+  max-width: 750px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6), 0 0 20px rgba(155, 244, 193, 0.3);
 }
 
-.solo-player-info,
-.solo-difficulty-info {
-  font-size: 1.2rem;
+.solo-player-info {
+  font-size: 1.3rem;
   color: var(--fae-bloom);
   font-weight: bold;
-  padding: 0.5rem 1rem;
+  padding: 1rem 1.5rem;
   background: rgba(0, 0, 0, 0.3);
   border-left: 4px solid var(--fae-bloom);
+  width: 100%;
+  text-align: center;
 }
 
 .solo-ai-title {
-  margin: 0;
+  margin: 1.5rem 0 0.5rem 0;
   color: var(--fae-gold);
   text-transform: uppercase;
   letter-spacing: 1px;
+  font-size: 1.1rem;
+}
+
+.solo-ready-title {
+  margin: 1rem 0 0 0;
+  color: var(--fae-gold);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-size: 1.2rem;
 }
 
 .ai-count-buttons {
   display: flex;
   gap: 0.75rem;
   width: 100%;
+  justify-content: center;
 }
 
 .ai-count-button {
   flex: 1;
-  padding: 0.65rem 0;
+  max-width: 60px;
+  padding: 0.5rem 0.3rem;
   border: 2px solid var(--forest-glade);
   background: rgba(7, 20, 14, 0.8);
   color: var(--mist);
   font-weight: bold;
-  font-size: 1rem;
+  font-size: 0.9rem;
   cursor: pointer;
   transition: all 0.2s ease;
+  border-radius: 5px;
 }
 
 .ai-count-button:hover {
   border-color: var(--fae-glow);
+  transform: scale(1.05);
 }
 
 .ai-count-button.selected {
   border-color: var(--fae-gold);
-  background: rgba(255, 210, 141, 0.18);
+  background: rgba(255, 210, 141, 0.25);
   color: var(--fae-gold);
+  box-shadow: 0 0 8px rgba(255, 210, 141, 0.4);
+}
+
+.solo-button-group {
+  display: flex;
+  gap: 1rem;
+  width: auto;
+  max-width: 650px;
+  justify-content: center;
 }
 
 .start-game-button {
-  width: 100%;
-  padding: 1.2rem 2rem;
-  font-size: 1.3rem;
+  flex: 2;
+  min-width: 80px;
+  max-width: 280px;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.85rem;
   font-weight: bold;
   color: var(--ink);
   background: linear-gradient(135deg, #90ee90, #ffffff);
@@ -2178,11 +2207,13 @@ body::after {
   cursor: pointer;
   transition: all 0.2s ease;
   text-transform: uppercase;
-  letter-spacing: 2px;
+  letter-spacing: 1px;
   font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
   box-shadow:
     4px 4px 0px #4da84d,
     8px 8px 0px var(--ink);
+  border-radius: 5px;
+  white-space: nowrap;
 }
 
 .start-game-button:hover {
@@ -2194,6 +2225,42 @@ body::after {
 }
 
 .start-game-button:active {
+  transform: translate(4px, 4px);
+  box-shadow: none;
+}
+
+.solo-button-group .back-button {
+  flex: 1;
+  min-width: 80px;
+  max-width: 280px;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.85rem;
+  font-weight: bold;
+  color: var(--ink);
+  background: linear-gradient(135deg, #ff9999, #ffcccc);
+  border: 3px solid var(--ink);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
+  box-shadow:
+    4px 4px 0px #d65959,
+    8px 8px 0px var(--ink);
+  border-radius: 5px;
+  text-shadow: none;
+  white-space: nowrap;
+}
+
+.solo-button-group .back-button:hover {
+  background: linear-gradient(135deg, #ffb3b3, #ffdfe0);
+  transform: translate(2px, 2px);
+  box-shadow:
+    2px 2px 0px #d65959,
+    4px 4px 0px var(--ink);
+}
+
+.solo-button-group .back-button:active {
   transform: translate(4px, 4px);
   box-shadow: none;
 }

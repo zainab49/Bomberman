@@ -62,30 +62,21 @@ const LobbyScene = {
       parent: mainPanel
     });
 
-    create("h2", {
-      text: "Ready to Play?",
-      classes: "panel-title",
-      parent: infoSection
-    });
-
+    // Player nickname
     create("div", {
       classes: "solo-player-info",
       parent: infoSection,
       text: `Player: ${playerNickname}`
     });
 
-    create("div", {
-      classes: "solo-difficulty-info",
-      parent: infoSection,
-      text: `Mode: Solo Practice`
-    });
-
+    // AI Opponents title
     create("h3", {
       text: "AI Opponents",
       classes: "solo-ai-title",
       parent: infoSection
     });
 
+    // AI count buttons
     this.aiCountButtonsContainer = create("div", {
       classes: "ai-count-buttons",
       parent: infoSection
@@ -105,11 +96,24 @@ const LobbyScene = {
       });
     });
 
+    // Ready to play heading
+    create("h2", {
+      text: "Ready to Play?",
+      classes: "solo-ready-title",
+      parent: infoSection
+    });
+
+    // Button container for side-by-side layout
+    const buttonContainer = create("div", {
+      classes: "solo-button-group",
+      parent: infoSection
+    });
+
     // Start button
     this.startButton = create("button", {
       text: "🎮 Start Game",
       classes: "start-game-button",
-      parent: infoSection,
+      parent: buttonContainer,
       events: {
         click: () => this.handleStartGame()
       }
@@ -119,7 +123,7 @@ const LobbyScene = {
     this.backButton = create("button", {
       text: "⬅️ Back",
       classes: "back-button",
-      parent: infoSection,
+      parent: buttonContainer,
       events: {
         click: () => this.goBack()
       }
