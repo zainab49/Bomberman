@@ -2132,6 +2132,41 @@ body::after {
   border-left: 4px solid var(--fae-bloom);
 }
 
+.solo-ai-title {
+  margin: 0;
+  color: var(--fae-gold);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.ai-count-buttons {
+  display: flex;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.ai-count-button {
+  flex: 1;
+  padding: 0.65rem 0;
+  border: 2px solid var(--forest-glade);
+  background: rgba(7, 20, 14, 0.8);
+  color: var(--mist);
+  font-weight: bold;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.ai-count-button:hover {
+  border-color: var(--fae-glow);
+}
+
+.ai-count-button.selected {
+  border-color: var(--fae-gold);
+  background: rgba(255, 210, 141, 0.18);
+  color: var(--fae-gold);
+}
+
 .start-game-button {
   width: 100%;
   padding: 1.2rem 2rem;

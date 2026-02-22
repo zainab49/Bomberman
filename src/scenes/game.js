@@ -7,6 +7,7 @@ import { AIController } from '../server/AIController.js';
 import { isKeyDown } from '../framework/input.js';
 import { setScene } from '../framework/state.js';
 import NicknameScene, { playerCharacter } from './nickname.js';
+import { getSoloAiCount } from './solo-settings.js';
 
 const PLAYER_CHARACTER_CLASSES = [
   'player-character-mystic',
@@ -216,35 +217,30 @@ const GameScene = {
   initializePlayers() {
     this.players = [];
     
-    // Define spawn positions for 3 players on an 11x13 map
+    // Define spawn positions for up to 4 players (human + 3 AI) on an 11x13 map
     // Valid spawn areas: corners that are kept empty
     const spawnPositions = [
-      { row: 1, col: 1 },           // Human player - top-left
-      { row: 1, col: 11 },          // AI player 1 - top-right (col 11 to stay within 13 cols)
-      { row: 9, col: 1 }            // AI player 2 - bottom-left (row 9 to stay within 11 rows)
+      { row: 1, col: 1 },                   // Human player - top-left
+      { row: 1, col: COLS - 2 },            // AI 1 - top-right
+      { row: ROWS - 2, col: 1 },            // AI 2 - bottom-left
+      { row: ROWS - 2, col: COLS - 2 }      // AI 3 - bottom-right
     ];
     
     // Create 1 human player
     this.players.push(new Player(spawnPositions[0].row, spawnPositions[0].col, 'human'));
-    
-    // Create 2 AI players with initialized aiState
-    const aiPlayer1 = new Player(spawnPositions[1].row, spawnPositions[1].col, 'ai');
-    aiPlayer1.aiState = {
-      decisionCooldown: 0,
-      bombCooldown: 0,
-      currentDirection: null,
-      lastDecisionTime: Date.now()
-    };
-    this.players.push(aiPlayer1);
-    
-    const aiPlayer2 = new Player(spawnPositions[2].row, spawnPositions[2].col, 'ai');
-    aiPlayer2.aiState = {
-      decisionCooldown: 0,
-      bombCooldown: 0,
-      currentDirection: null,
-      lastDecisionTime: Date.now()
-    };
-    this.players.push(aiPlayer2);
+
+    // Create selected number of AI players (1-3)
+    const aiCount = getSoloAiCount();
+    for (let i = 1; i <= aiCount; i++) {
+      const aiPlayer = new Player(spawnPositions[i].row, spawnPositions[i].col, 'ai');
+      aiPlayer.aiState = {
+        decisionCooldown: 0,
+        bombCooldown: 0,
+        currentDirection: null,
+        lastDecisionTime: Date.now()
+      };
+      this.players.push(aiPlayer);
+    }
   },
 
   getHumanPlayer() {

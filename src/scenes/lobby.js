@@ -3,11 +3,13 @@ import { setScene } from '../framework/state.js';
 import GameScene from './game.js';
 import NicknameScene from './nickname.js';
 import { playerNickname, playerCharacter } from './nickname.js';
+import { getSoloAiCount, setSoloAiCount } from './solo-settings.js';
 
 const LobbyScene = {
   init() {
     const root = getRoot();
     clear(root);
+    this.selectedAiCount = getSoloAiCount();
     
     console.log(`[Solo Lobby] Initializing for player: ${playerNickname}, character: ${playerCharacter}`);
     
@@ -78,6 +80,31 @@ const LobbyScene = {
       text: `Mode: Solo Practice`
     });
 
+    create("h3", {
+      text: "AI Opponents",
+      classes: "solo-ai-title",
+      parent: infoSection
+    });
+
+    this.aiCountButtonsContainer = create("div", {
+      classes: "ai-count-buttons",
+      parent: infoSection
+    });
+
+    this.aiCountButtons = [1, 2, 3].map((count) => {
+      const buttonClasses = ["ai-count-button"];
+      if (count === this.selectedAiCount) buttonClasses.push("selected");
+      return create("button", {
+        text: `${count}`,
+        classes: buttonClasses,
+        attributes: { type: "button" },
+        parent: this.aiCountButtonsContainer,
+        events: {
+          click: () => this.selectAiCount(count)
+        }
+      });
+    });
+
     // Start button
     this.startButton = create("button", {
       text: "🎮 Start Game",
@@ -103,7 +130,20 @@ const LobbyScene = {
     // Events bound in createUI through create function
   },
 
+  selectAiCount(count) {
+    this.selectedAiCount = count;
+    this.aiCountButtons.forEach((button, index) => {
+      const buttonCount = index + 1;
+      if (buttonCount === count) {
+        button.classList.add('selected');
+      } else {
+        button.classList.remove('selected');
+      }
+    });
+  },
+
   handleStartGame() {
+    setSoloAiCount(this.selectedAiCount);
     console.log('[Solo Lobby] Starting game...');
     this.startButton.disabled = true;
     this.startButton.textContent = "Starting...";
