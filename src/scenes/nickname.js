@@ -63,40 +63,25 @@ const NicknameScene = {
       parent: container
     });
 
-    create("h2", {
-      text: "Enter Your Nickname",
-      classes: "form-title",
+    const menuSplit = create("div", {
+      classes: "nickname-split",
       parent: formContainer
     });
 
-    // Input group
-    const inputGroup = create("div", {
-      classes: "input-group",
-      parent: formContainer
+    const leftPanel = create("div", {
+      classes: "nickname-left-panel",
+      parent: menuSplit
     });
 
-    this.nicknameInput = create("input", {
-      attributes: {
-        type: "text",
-        placeholder: "Enter your nickname...",
-        maxlength: "12",
-        autocomplete: "off"
-      },
-      classes: "nickname-input",
-      parent: inputGroup
+    const rightPanel = create("div", {
+      classes: "nickname-right-panel",
+      parent: menuSplit
     });
 
-    this.errorMessage = create("div", {
-      text: "Please enter a valid nickname (2-12 characters)",
-      classes: "error-message",
-      parent: inputGroup
-    });
-
-
-    // Character select
+    // Character select (left side)
     const characterSelect = create("div", {
       classes: "character-select",
-      parent: formContainer
+      parent: leftPanel
     });
 
     create("h3", {
@@ -138,10 +123,46 @@ const NicknameScene = {
       return button;
     });
 
-    // Button container for Join Lobby and Solo Mode
+    // Nickname + mode controls (right side)
+    create("h2", {
+      text: "Enter Your Nickname",
+      classes: "form-title",
+      parent: rightPanel
+    });
+
+    // Input group
+    const inputGroup = create("div", {
+      classes: "input-group",
+      parent: rightPanel
+    });
+
+    this.nicknameInput = create("input", {
+      attributes: {
+        type: "text",
+        placeholder: "Enter your nickname...",
+        maxlength: "12",
+        autocomplete: "off"
+      },
+      classes: "nickname-input",
+      parent: inputGroup
+    });
+
+    this.errorMessage = create("div", {
+      text: "Please enter a valid nickname (2-12 characters)",
+      classes: "error-message",
+      parent: inputGroup
+    });
+
+    create("h3", {
+      text: "Game Mode",
+      classes: "mode-title",
+      parent: rightPanel
+    });
+
+    // Button container for Multiplayer and Solo Mode
     const buttonContainer = create("div", {
-      classes: "button-container",
-      parent: formContainer
+      classes: "nickname-mode-buttons",
+      parent: rightPanel
     });
 
     this.startButton = create("button", {
@@ -156,36 +177,29 @@ const NicknameScene = {
       parent: buttonContainer
     });
 
-    // Game features
-    const features = create("div", {
-      classes: "game-features",
-      parent: formContainer
+    const instructions = create("div", {
+      classes: "game-instructions",
+      parent: rightPanel
     });
 
-    create("h3", {
-      text: "Game Features",
-      classes: "features-title",
-      parent: features
+    create("h4", {
+      text: "Game Instructions",
+      classes: "instructions-title",
+      parent: instructions
     });
 
-    const featuresList = create("ul", {
-      classes: "features-list",
-      parent: features
+    create("p", {
+      text: 'Use "W, A, S, D" to move',
+      classes: "instruction-line",
+      parent: instructions
     });
 
-    const featuresData = [
-      "Multiplayer battles (2-4 players)",
-      "Real-time chat system",
-      "Power-ups and explosions",
-      "Smooth 60 FPS gameplay"
-    ];
-
-    featuresData.forEach(feature => {
-      create("li", {
-        text: feature,
-        parent: featuresList
-      });
+    create("p", {
+      text: 'Use "Space" to place bomb',
+      classes: "instruction-line",
+      parent: instructions
     });
+
   },
 
   bindEvents() {

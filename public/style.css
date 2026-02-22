@@ -779,22 +779,22 @@ body::after {
 }
 
 .game-title {
-  font-size: 4rem;
+  font-size: 3.1rem;
   font-weight: bold;
   color: var(--fae-glow);
   text-shadow:
     2px 2px 0px var(--ink),
     8px 8px 0px rgba(155, 244, 193, 0.25);
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.25rem;
   letter-spacing: 4px;
   font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
   text-transform: uppercase;
 }
 
 .game-subtitle {
-  font-size: 1.2rem;
+  font-size: 0.85rem;
   color: var(--fae-bloom);
-  margin-bottom: 2rem;
+  margin-bottom: 1.0rem;
   font-weight: bold;
   text-transform: uppercase;
   letter-spacing: 2px;
@@ -839,10 +839,43 @@ body::after {
   box-shadow:
     0 0 24px rgba(155, 244, 193, 0.35),
     inset 0 0 24px rgba(245, 220, 255, 0.12);
-  max-width: 760px;
+  max-width: 90%;
   width: 94%;
   position: relative;
   margin: 0 auto;
+}
+
+.nickname-split {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  align-items: start;
+}
+
+.nickname-split::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  background: rgba(155, 244, 193, 0.45);
+  transform: translateX(-50%);
+}
+
+.nickname-left-panel,
+.nickname-right-panel {
+  min-width: 0;
+}
+
+.nickname-left-panel {
+  padding-right: 1rem;
+}
+
+.nickname-right-panel {
+  padding-left: 1rem;
+  text-align: left;
 }
 
 .nickname-form::before {
@@ -858,22 +891,30 @@ body::after {
 }
 
 .form-title {
-  font-size: 1.8rem;
-  color: var(--fae-bloom);
-  margin-bottom: 2rem;
+  font-size: 1.1rem;
+  color: #ffd700;
+  margin-bottom: 1rem;
   font-weight: bold;
   text-transform: uppercase;
   letter-spacing: 2px;
-  text-shadow: 2px 2px 0px var(--ink);
+  text-shadow: 2px 2px 0px #000;
 }
 
-.input-group {
-  margin-bottom: 2rem;
-}
+
 
 .character-select {
-  margin-bottom: 2rem;
-  text-align: center;
+  margin-bottom: 0;
+  text-align: left;
+}
+
+.mode-title {
+  font-size: 1.1rem;
+  color: #ffd700;
+  margin-bottom: 1rem;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  text-shadow: 2px 2px 0px #000;
 }
 
 .character-title {
@@ -888,20 +929,20 @@ body::after {
 
 .character-options {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.75rem;
 }
 
 .character-option {
   background: rgba(7, 20, 14, 0.8);
   border: 3px solid rgba(155, 244, 193, 0.3);
-  padding: 0.6rem;
+  padding: 0.52rem;
   cursor: pointer;
   transition: all 0.2s ease;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.42rem;
   font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
 }
 
@@ -917,17 +958,17 @@ body::after {
 
 .character-name {
   color: var(--fae-bloom);
-  font-size: 0.9rem;
-  text-transform: uppercase;
+  font-size: 0.86rem;
+  text-transform: none;
   letter-spacing: 1px;
 }
 
 .character-preview {
-  width: 56px;
-  height: 56px;
+  width: 50px;
+  height: 50px;
   background-repeat: no-repeat;
   background-position: 0 0;
-  background-size: 256px 256px;
+  background-size: 224px 224px;
   image-rendering: pixelated;
 }
 
@@ -1001,7 +1042,7 @@ body::after {
   outline: none;
   transition: all 0.3s ease;
   font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
-  text-transform: uppercase;
+  text-transform: none;
   letter-spacing: 1px;
 }
 
@@ -1101,6 +1142,44 @@ body::after {
   justify-content: space-between;
 }
 
+.nickname-mode-buttons {
+  display: flex;
+  flex-direction: row;
+  gap: 0.75rem;
+  width: 100%;
+  justify-content: space-between;
+}
+
+.nickname-mode-buttons .start-button,
+.nickname-mode-buttons .solo-button {
+  width: 48%;
+  padding: 0.8rem 1rem;
+  font-size: 1rem;
+}
+
+.game-instructions {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(155, 244, 193, 0.35);
+}
+
+.instructions-title {
+  font-size: 1.1rem;
+  color: #ffd700;
+  margin-bottom: 1rem;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  text-shadow: 2px 2px 0px #000;
+}
+
+.instruction-line {
+  margin: 0.2rem 0;
+  color: var(--mist);
+  font-size: 0.9rem;
+  letter-spacing: 0.5px;
+}
+
 .solo-button {
   width: 48%;
   padding: 1.2rem 2rem;
@@ -1139,6 +1218,26 @@ body::after {
   box-shadow:
     4px 4px 0px #ff6b35,
     8px 8px 0px #000;
+}
+
+@media (max-width: 900px) {
+  .nickname-split {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+
+  .nickname-split::before {
+    display: none;
+  }
+
+  .nickname-left-panel {
+    padding-right: 0;
+  }
+
+  .nickname-right-panel {
+    padding-left: 0;
+    text-align: center;
+  }
 }
 
 .game-features {
