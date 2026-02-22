@@ -56,10 +56,16 @@ const GameScene = {
     const root = getRoot();
     clear(root);
     
-    // Add lives display
+    // Create main game container
+    const gameContainer = create("div", {
+      classes: "solo-game-container",
+      parent: root
+    });
+    
+    // Add lives display inside game container
     this.livesDisplay = create("div", {
       classes: "lives-display",
-      parent: root
+      parent: gameContainer
     });
     this.lastLives = null;
     this.lastPlayersLives = new Map(); // Track all players' lives for changes
@@ -70,7 +76,7 @@ const GameScene = {
     
     const mapContainer = create("div", {
       classes: "map",
-      parent: root
+      parent: gameContainer
     });
     this.mapContainer = mapContainer;
     
@@ -684,6 +690,10 @@ const GameScene = {
     // Create container for all players' lives
     const livesContainer = document.createElement('div');
     livesContainer.className = 'multiplayer-lives-container';
+    
+    // Add player count class for grid layout
+    const playerCount = this.players.filter(p => p).length;
+    livesContainer.classList.add(`players-${playerCount}`);
     
     // Sort players: human first, then AI players
     const sortedPlayers = [];
