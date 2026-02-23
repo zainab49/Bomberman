@@ -7,9 +7,12 @@ let frameCount = 0;
 let lastFpsUpdate = 0;
 let currentFps = 0;
 
-// FPS tracking variables
+// FPS tracking variables - measure actual frame processing time
+let processedFrames = 0;
+let lastFpsCheckTime = performance.now();
+let totalFrameTime = 0;
 let frameTimes = [];
-let lastFrameTime = 0;
+let lastFrameEndTime = 0;
 
 // Frame rate limiting
 const TARGET_FPS = 60;
@@ -117,55 +120,48 @@ function detectFrameDrops(frameTime, timestamp) {
   }
 }
 
-function updateFpsDisplay(timestamp) {
-  frameCount++;
+function updateFpsDisplay() {
+  const now = performance.now();
+  const timeSinceLastCheck = now - lastFpsCheckTime;
   
-  // Store frame time and detect drops
-  if (lastFrameTime) {
-    const frameTime = timestamp - lastFrameTime;
-    frameTimes.push(frameTime);
-    
-    // Detect frame drops
-    detectFrameDrops(frameTime, timestamp);
-    
-    // Keep only last 60 frame times (1 second at 60fps)
-    if (frameTimes.length > 60) {
-      frameTimes.shift();
-    }
-  }
-  lastFrameTime = timestamp;
-  
-  // Update FPS display every 250ms
-  if (timestamp - lastFpsUpdate >= 250) {
-    if (frameTimes.length > 0) {
-      const avgFrameTime = frameTimes.reduce((a, b) => a + b, 0) / frameTimes.length;
-      currentFps = Math.round(1000 / avgFrameTime);
-    } else {
-      currentFps = 60; // Default assumption
-    }
+  // Update FPS display every 500ms (more responsive)
+  if (timeSinceLastCheck >= 500) {
+    // Calculate actual FPS based on frames processed in that time
+    currentFps = Math.round((processedFrames * 1000) / timeSinceLastCheck);
     
     if (fpsCounter) {
-      // Add frame drop count to display
-      const dropIndicator = totalFrameDrops > 0 ? ` (${totalFrameDrops} drops)` : '';
-      fpsCounter.textContent = `${currentFps} FPS${dropIndicator}`;
+      // Show frame timing info
+      let avgFrameTime = 0;
+      if (frameTimes.length > 0) {
+        avgFrameTime = frameTimes.reduce((a, b) => a + b, 0) / frameTimes.length;
+      }
+      
+      const dropIndicator = totalFrameDrops > 0 ? ` [${totalFrameDrops} drops]` : '';
+      const timingInfo = avgFrameTime > 0 ? ` (${avgFrameTime.toFixed(1)}ms)` : '';
+      fpsCounter.textContent = `${currentFps} FPS${timingInfo}${dropIndicator}`;
       
       // Add color coding for performance
       fpsCounter.className = 'fps-counter';
-      if (currentFps < 30 || consecutiveSlowFrames > 0) {
+      if (currentFps < 50) {
         fpsCounter.classList.add('fps-critical');
-      } else if (currentFps < 50) {
+      } else if (currentFps < 58) {
         fpsCounter.classList.add('fps-warning');
       } else {
         fpsCounter.classList.add('fps-good');
       }
+      
+      console.log(`[Performance] FPS: ${currentFps}, Avg frame time: ${avgFrameTime.toFixed(2)}ms, Drops: ${totalFrameDrops}`);
     }
     
-    lastFpsUpdate = timestamp;
+    // Reset counters
+    lastFpsCheckTime = now;
+    processedFrames = 0;
+    frameTimes = [];
   }
 }
 
 function gameLoop(timestamp) {
-  frameStartTime = performance.now();
+  const frameStartTime = performance.now();
   
   // Cancel previous frame if we're running behind
   if (lastFrameId) {
@@ -175,19 +171,10 @@ function gameLoop(timestamp) {
   const dt = (timestamp - lastTime) / 1000;
   lastTime = timestamp;
   
-  // Update FPS counter and track memory
-  if (frameCount % 4 === 0) {updateFpsDisplay(timestamp);}
-  if (frameCount % 60 === 0) {profiler.trackMemory(timestamp);}
-  
-  // Performance monitoring
-  if (frameCount % PERFORMANCE_CHECK_INTERVAL === 0) {
-    checkPerformanceMode();
-  }
-
   const scene = getScene();
   if (scene) {
     try {
-      // Profile scene update with timeout protection
+      // Profile scene update
       if (scene.update) {
         profileUpdate(() => {
           const updateStart = performance.now();
@@ -201,7 +188,7 @@ function gameLoop(timestamp) {
         });
       }
       
-      // Profile scene render with budget checking
+      // Profile scene render
       if (scene.render) {
         const renderStart = performance.now();
         const timeRemaining = FRAME_TIME_BUDGET - (renderStart - frameStartTime);
@@ -210,9 +197,6 @@ function gameLoop(timestamp) {
           profileRender(() => {
             scene.render();
           });
-        } else {
-          // Skip frame if we're over budget
-          console.warn('[Performance] Skipping render - over frame budget');
         }
       }
     } catch (err) {
@@ -220,34 +204,54 @@ function gameLoop(timestamp) {
     }
   }
 
+  // Calculate actual frame processing time
+  const frameEndTime = performance.now();
+  const frameProcessingTime = frameEndTime - frameStartTime;
+  
+  // Track frame times for performance monitoring
+  if (frameProcessingTime > 0) {
+    frameTimes.push(frameProcessingTime);
+    if (frameTimes.length > 60) {
+      frameTimes.shift();
+    }
+    
+    // Check for frame drops
+    if (frameProcessingTime > frameDropThreshold) {
+      totalFrameDrops++;
+      consecutiveSlowFrames++;
+    } else {
+      consecutiveSlowFrames = Math.max(0, consecutiveSlowFrames - 1);
+    }
+  }
+  
+  // Count this as a processed frame
+  processedFrames++;
+  frameCount++;
+  
+  // Update FPS display regularly
+  updateFpsDisplay();
+  
+  // Track memory periodically
+  if (frameCount % 60 === 0) {
+    profiler.trackMemory(timestamp);
+  }
+  
+  // Performance monitoring
+  if (frameCount % PERFORMANCE_CHECK_INTERVAL === 0) {
+    checkPerformanceMode();
+  }
+
   // Schedule next frame with rate limiting
-  scheduleNextFrame();
+  scheduleNextFrame(frameEndTime);
 }
 
-function scheduleNextFrame() {
-  const frameEnd = performance.now();
-  const frameDuration = frameEnd - frameStartTime;
+function scheduleNextFrame(frameEndTime) {
+  const frameDuration = frameEndTime ? frameEndTime - lastFrameEndTime : 0;
+  lastFrameEndTime = frameEndTime || performance.now();
   
-  // Adaptive frame rate limiting based on performance
-  let targetFrameTime = FRAME_TIME_BUDGET;
-  
-  // If we're consistently over budget, reduce target frame rate
-  if (consecutiveSlowFrames > 30) {
-    targetFrameTime = 1000 / 30; // 30 FPS
-  } else if (consecutiveSlowFrames > 60) {
-    targetFrameTime = 1000 / 15; // 15 FPS
-  }
-  
-  // If frame was fast enough for target rate, schedule normally
-  if (frameDuration < targetFrameTime) {
-    lastFrameId = requestAnimationFrame(gameLoop);
-  } else {
-    // If frame took too long, add a small delay to prevent browser lock-up
-    const delay = Math.min(10, frameDuration - targetFrameTime);
-    setTimeout(() => {
-      lastFrameId = requestAnimationFrame(gameLoop);
-    }, delay);
-  }
+  // Always request next frame immediately to maintain 60 FPS
+  // requestAnimationFrame is designed to maintain optimal frame rate
+  lastFrameId = requestAnimationFrame(gameLoop);
 }
 
 function checkPerformanceMode() {

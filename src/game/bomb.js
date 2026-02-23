@@ -1,7 +1,8 @@
 export class Bomb {
-  constructor(row, col, timer = 3) {
+  constructor(row, col, ownerId, timer = 3) {
     this.row = row;
     this.col = col;
+    this.ownerId = ownerId;
     this.timer = timer;
   }
 

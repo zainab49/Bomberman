@@ -43,7 +43,7 @@ const GameScene = {
     this.tileElements = [];
     this.gameOver = false;
     this.animationTime = 0;
-    this.frameDuration = 0.15; // 0.15 seconds per frame
+    this.frameDuration = 0.11; // 0.11 seconds per frame (~9 FPS animation - balanced speed)
     this.isPaused = false;
     this.isMenuOpen = false;
     
@@ -207,7 +207,7 @@ const GameScene = {
         
         if (!player) return false;
         
-        const bomb = new Bomb(player.row, player.col);
+        const bomb = new Bomb(player.row, player.col, player.id);
         self.bombs.push(bomb);
         player.placeBomb();
         return true;
@@ -241,9 +241,10 @@ const GameScene = {
       const aiPlayer = new Player(spawnPositions[i].row, spawnPositions[i].col, 'ai');
       aiPlayer.aiState = {
         decisionCooldown: 0,
-        bombCooldown: 0,
+        bombCooldown: -1, // Ready immediately after grace period (starts at -1 so it's ready when timer counts down)
         currentDirection: null,
-        lastDecisionTime: Date.now()
+        lastDecisionTime: Date.now(),
+        spawnTime: Date.now() // Track when player spawned
       };
       this.players.push(aiPlayer);
     }
@@ -487,12 +488,19 @@ const GameScene = {
     // Update AI players behavior
     this.aiController.updateAllAI(dt);
     
-    // Update animation time based on human player's movement state
-    const humanPlayer = this.getHumanPlayer();
-    if (humanPlayer && humanPlayer.getIsMoving()) {
+    // Update animation time based on any player's movement state (human or AI)
+    let anyPlayerMoving = false;
+    for (let player of this.players) {
+      if (player.getIsMoving()) {
+        anyPlayerMoving = true;
+        break;
+      }
+    }
+    
+    if (anyPlayerMoving) {
       this.animationTime += dt;
     } else {
-      this.animationTime = 0; // Reset when not moving
+      this.animationTime = 0; // Reset when nobody is moving
     }
     
     // Update all bombs
@@ -527,11 +535,9 @@ const GameScene = {
         this.bombs.splice(i, 1);
         
         // Decrement bomb count for the player who placed it
-        // For now, we'll assume all bombs belong to the human player
-        // TODO: Track bomb ownership when implementing AI bomb placement
-        const humanPlayer = this.getHumanPlayer();
-        if (humanPlayer) {
-          humanPlayer.removeBomb();
+        const owner = this.players.find(p => p.id === bomb.ownerId);
+        if (owner) {
+          owner.removeBomb();
         }
       }
     }
@@ -560,7 +566,7 @@ const GameScene = {
         
         // Check if there's already a bomb at this position and if player can place more bombs
         if (!this.isBombAt(row, col) && humanPlayer.canPlaceBomb()) {
-          this.bombs.push(new Bomb(row, col));
+          this.bombs.push(new Bomb(row, col, humanPlayer.id));
           humanPlayer.placeBomb(); // Track bomb count
           // Store the bomb position so player can step off it
           humanPlayer.lastBombPos = { row, col };
