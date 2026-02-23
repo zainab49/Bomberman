@@ -580,6 +580,8 @@ body::after {
   border-radius: 4px;
   background: rgba(15, 36, 24, 0.3);
   border: 1px solid rgba(155, 244, 193, 0.2);
+  min-height: 26px;
+  box-sizing: border-box;
 }
 
 .player-lives-row.local-player {
@@ -588,10 +590,29 @@ body::after {
   box-shadow: 0 0 8px rgba(155, 244, 193, 0.3);
 }
 
+.player-lives-row.dead-player {
+  background: rgba(50, 50, 50, 0.5);
+  border-color: rgba(150, 150, 150, 0.4);
+  opacity: 0.7;
+}
+
+.dead-indicator {
+  font-size: 16px;
+  margin-left: 4px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+}
+
 .player-name {
   font-weight: bold;
   min-width: 100px;
   color: var(--fae-bloom);
+}
+
+.dead-player .player-name {
+  color: #999;
+  text-decoration: line-through;
 }
 
 .local-player .player-name {

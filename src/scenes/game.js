@@ -599,6 +599,15 @@ const GameScene = {
       
       if (!sprite || !player) continue;
       
+      // Hide sprite if player is dead (0 lives)
+      if (player.isDead()) {
+        sprite.style.display = 'none';
+        continue;
+      }
+      
+      // Show sprite if alive
+      sprite.style.display = 'block';
+      
       const { row, col } = player.getPosition();
       const playerDir = player.getDirection();
       const playerMoving = player.getIsMoving();
@@ -723,27 +732,40 @@ const GameScene = {
         playerLivesDiv.classList.add('local-player');
       }
       
+      // Add dead player styling if lives are 0
+      if (player.isDead()) {
+        playerLivesDiv.classList.add('dead-player');
+      }
+      
       // Player name/type
       const nameSpan = document.createElement('span');
       nameSpan.className = 'player-name';
       nameSpan.textContent = isHuman ? 'You: ' : `AI Player ${index}: `;
       playerLivesDiv.appendChild(nameSpan);
       
-      // Lives count as text
-      const livesSpan = document.createElement('span');
-      livesSpan.className = 'lives-count';
-      livesSpan.textContent = `${player.lives} ${player.lives === 1 ? 'life' : 'lives'}`;
-      playerLivesDiv.appendChild(livesSpan);
-      
-      // Hearts visual
-      const hearts = document.createElement('span');
-      hearts.className = 'lives-hearts';
-      for (let i = 0; i < Math.max(0, player.lives); i++) {
-        const heart = document.createElement('span');
-        heart.className = 'heart';
-        hearts.appendChild(heart);
+      // If player is dead, show skull emoji instead of hearts
+      if (player.isDead()) {
+        const skullSpan = document.createElement('span');
+        skullSpan.className = 'dead-indicator';
+        skullSpan.textContent = '💀';
+        playerLivesDiv.appendChild(skullSpan);
+      } else {
+        // Lives count as text
+        const livesSpan = document.createElement('span');
+        livesSpan.className = 'lives-count';
+        livesSpan.textContent = `${player.lives} ${player.lives === 1 ? 'life' : 'lives'}`;
+        playerLivesDiv.appendChild(livesSpan);
+        
+        // Hearts visual
+        const hearts = document.createElement('span');
+        hearts.className = 'lives-hearts';
+        for (let i = 0; i < Math.max(0, player.lives); i++) {
+          const heart = document.createElement('span');
+          heart.className = 'heart';
+          hearts.appendChild(heart);
+        }
+        playerLivesDiv.appendChild(hearts);
       }
-      playerLivesDiv.appendChild(hearts);
       
       livesContainer.appendChild(playerLivesDiv);
     }
