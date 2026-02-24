@@ -9,6 +9,7 @@ export class AIController {
     this.gameState = gameState;
     this.normalDecisionInterval = 0.8; // Normal decisions every 0.8 seconds
     this.emergencyDecisionInterval = 0.2; // Emergency decisions every 0.2 seconds
+    this.postBombRetreatDuration = 3.6; // bomb fuse (3.0s) + flame window (0.6s)
     this.directions = ['up', 'down', 'left', 'right'];
   }
 
@@ -31,9 +32,10 @@ export class AIController {
 
     // Check if player is in immediate danger
     const inDanger = !this.isPositionSafeFromBombs(player.row, player.col);
+    const inPostBombRetreat = this.isPostBombRetreatActive(player);
     
-    // Use faster decision making when in danger
-    const decisionInterval = inDanger ? this.emergencyDecisionInterval : this.normalDecisionInterval;
+    // Use faster decision making when in danger or retreating from recently placed bomb
+    const decisionInterval = (inDanger || inPostBombRetreat) ? this.emergencyDecisionInterval : this.normalDecisionInterval;
 
     // Update cooldowns
     player.aiState.decisionCooldown -= dt;
@@ -52,7 +54,7 @@ export class AIController {
     }
 
     // Make bomb placement decisions (separate from movement)
-    if (player.aiState.bombCooldown <= 0 && player.bombCount < player.maxBombs) {
+    if (!inPostBombRetreat && player.aiState.bombCooldown <= 0 && player.bombCount < player.maxBombs) {
       this.makeBombDecision(player);
       // Shorter cooldown for first bomb placement, longer for subsequent bombs
       player.aiState.bombCooldown = player.bombCount > 0 ? 5 : 1.5;
@@ -65,15 +67,24 @@ export class AIController {
   makeMovementDecision(player) {
     // Check if player is in immediate danger
     const inDanger = !this.isPositionSafeFromBombs(player.row, player.col);
+    const inPostBombRetreat = this.isPostBombRetreatActive(player);
+    const isMoving = player.targetRow !== null || player.targetCol !== null;
+    const isGridAligned = this.isPlayerGridAligned(player);
     
-    // If in danger, interrupt current movement to escape immediately
-    if (inDanger && (player.targetRow !== null || player.targetCol !== null)) {
+    // Never retarget while between tiles to avoid clipping through walls
+    if (isMoving && !isGridAligned) {
+      return;
+    }
+
+    // If not in danger/retreat and already moving, let movement finish
+    if (!inDanger && !inPostBombRetreat && isMoving) {
+      return;
+    }
+
+    // If danger/retreat and aligned, clear current target so escape can be recalculated safely
+    if ((inDanger || inPostBombRetreat) && isMoving && isGridAligned) {
       player.targetRow = null;
       player.targetCol = null;
-      // Force immediate escape decision
-    } else if (!inDanger && (player.targetRow !== null || player.targetCol !== null)) {
-      // If not in danger, let current movement finish
-      return;
     }
 
     // Get possible valid moves
@@ -86,8 +97,16 @@ export class AIController {
     }
 
     let chosenDirection;
-    
-    if (inDanger) {
+
+    if (inPostBombRetreat) {
+      // After placing bomb: move to safety, then stand still until retreat window ends
+      const retreatMoves = this.getPostBombRetreatMoves(player, validMoves);
+      if (retreatMoves.length > 0) {
+        chosenDirection = this.chooseBestPostBombMove(player, retreatMoves);
+      } else {
+        chosenDirection = null;
+      }
+    } else if (inDanger) {
       // Emergency: prioritize escape moves
       const escapeMoves = this.getEscapeMoves(player, validMoves);
       if (escapeMoves.length > 0) {
@@ -167,23 +186,46 @@ export class AIController {
     
     // Strategic bomb placement - only place bombs near blocks or enemies
     const shouldPlaceBomb = bombValue >= 10; // Require at least 10 value (1 block or 1 enemy minimum)
+
+    // Never place a bomb if we can't step off the bomb tile at all
+    const immediateStepMoves = this.getValidMoves(player);
+    if (immediateStepMoves.length === 0) {
+      console.log(`[AI Debug] Player ${player.id} skipped bomb - no immediate step off bomb tile`);
+      return false;
+    }
+
+    // Require a short reachable path to a safe tile (corridors are allowed)
+    const canReachSafeTile = this.canReachSafeTileAfterBombPlacement(
+      player,
+      player.row,
+      player.col,
+      player.bombRange,
+      6
+    );
+    if (!canReachSafeTile) {
+      console.log(`[AI Debug] Player ${player.id} skipped bomb - no reachable safe tile after placement`);
+      return false;
+    }
     
     if (shouldPlaceBomb) {
       const success = this.gameState.placeBomb(player.id);
       if (success) {
         console.log(`[AI] Player ${player.id} placed bomb at (${player.row}, ${player.col}) - value: ${bombValue}, bombs: ${player.bombCount}/${player.maxBombs}`);
+
+        // Enter post-bomb retreat mode: escape then hold safe tile until bomb+flame window ends
+        this.startPostBombRetreat(player, player.row, player.col, player.bombRange);
         
         // Force immediate escape by finding a safe direction to move
         const validMoves = this.getValidMoves(player);
-        const escapeMoves = this.getEscapeMoves(player, validMoves);
+        const retreatMoves = this.getPostBombRetreatMoves(player, validMoves);
         
         // Clear current movement
         player.targetRow = null;
         player.targetCol = null;
         
         // Set escape direction immediately (don't wait for next decision cycle)
-        if (escapeMoves.length > 0) {
-          const escapeDir = this.chooseBestEscapeMove(escapeMoves, player);
+        if (retreatMoves.length > 0) {
+          const escapeDir = this.chooseBestPostBombMove(player, retreatMoves);
           this.setPlayerTarget(player, escapeDir);
           player.aiState.currentDirection = escapeDir;
         } else if (validMoves.length > 0) {
@@ -202,6 +244,180 @@ export class AIController {
     }
     
     return false;
+  }
+
+  canReachSafeTileAfterBombPlacement(player, bombRow, bombCol, bombRange, maxDepth = 6) {
+    const queue = [];
+    const visited = new Set();
+
+    const startMoves = this.getValidMoves(player);
+    for (const direction of startMoves) {
+      let row = player.row;
+      let col = player.col;
+
+      switch (direction) {
+        case 'up': row--; break;
+        case 'down': row++; break;
+        case 'left': col--; break;
+        case 'right': col++; break;
+      }
+
+      const key = `${row},${col}`;
+      visited.add(key);
+      queue.push({ row, col, depth: 1 });
+    }
+
+    while (queue.length > 0) {
+      const node = queue.shift();
+      const unsafeFromOwnBomb = this.isPositionInBombExplosion(node.row, node.col, bombRow, bombCol, bombRange);
+      const safeFromOtherThreats = this.isPositionSafeFromBombs(node.row, node.col);
+
+      if (!unsafeFromOwnBomb && safeFromOtherThreats) {
+        return true;
+      }
+
+      if (node.depth >= maxDepth) continue;
+
+      const directions = [
+        { dr: -1, dc: 0 },
+        { dr: 1, dc: 0 },
+        { dr: 0, dc: -1 },
+        { dr: 0, dc: 1 }
+      ];
+
+      for (const dir of directions) {
+        const nextRow = node.row + dir.dr;
+        const nextCol = node.col + dir.dc;
+
+        if (nextRow < 0 || nextRow >= ROWS || nextCol < 0 || nextCol >= COLS) continue;
+        if (nextRow === bombRow && nextCol === bombCol) continue; // bomb tile will be occupied
+
+        const tile = this.gameState.map[nextRow][nextCol];
+        if (tile === TILE_WALL || tile === TILE_BLOCK) continue;
+
+        const hasBomb = this.gameState.bombs.some(bomb => bomb.row === nextRow && bomb.col === nextCol);
+        if (hasBomb) continue;
+
+        let occupied = false;
+        for (const [, otherPlayer] of this.gameState.players.entries()) {
+          if (otherPlayer.id !== player.id && otherPlayer.isAlive && otherPlayer.row === nextRow && otherPlayer.col === nextCol) {
+            occupied = true;
+            break;
+          }
+        }
+        if (occupied) continue;
+
+        const nextKey = `${nextRow},${nextCol}`;
+        if (visited.has(nextKey)) continue;
+
+        visited.add(nextKey);
+        queue.push({ row: nextRow, col: nextCol, depth: node.depth + 1 });
+      }
+    }
+
+    return false;
+  }
+
+  startPostBombRetreat(player, row, col, bombRange) {
+    if (!player.aiState) return;
+    player.aiState.postBombRetreat = {
+      row,
+      col,
+      bombRange,
+      until: Date.now() + (this.postBombRetreatDuration * 1000)
+    };
+  }
+
+  isPostBombRetreatActive(player) {
+    if (!player.aiState || !player.aiState.postBombRetreat) return false;
+
+    if (Date.now() > player.aiState.postBombRetreat.until) {
+      player.aiState.postBombRetreat = null;
+      return false;
+    }
+
+    return true;
+  }
+
+  isPositionUnsafeFromPostBomb(player, row, col) {
+    if (!this.isPostBombRetreatActive(player)) return false;
+
+    const retreat = player.aiState.postBombRetreat;
+    return this.isPositionInBombExplosion(row, col, retreat.row, retreat.col, retreat.bombRange);
+  }
+
+  getPostBombRetreatMoves(player, validMoves) {
+    const currentRow = player.row;
+    const currentCol = player.col;
+    const retreatMoves = [];
+
+    const currentUnsafeFromOwnBomb = this.isPositionUnsafeFromPostBomb(player, currentRow, currentCol);
+
+    for (const direction of validMoves) {
+      let targetRow = currentRow;
+      let targetCol = currentCol;
+
+      switch (direction) {
+        case 'up': targetRow--; break;
+        case 'down': targetRow++; break;
+        case 'left': targetCol--; break;
+        case 'right': targetCol++; break;
+      }
+
+      const targetUnsafeFromOwnBomb = this.isPositionUnsafeFromPostBomb(player, targetRow, targetCol);
+
+      // If currently unsafe, only moves that leave own bomb blast line are allowed
+      if (currentUnsafeFromOwnBomb) {
+        if (!targetUnsafeFromOwnBomb && this.isPositionSafeFromBombs(targetRow, targetCol)) {
+          retreatMoves.push(direction);
+        } else if (targetUnsafeFromOwnBomb) {
+          // Corridor case: allow moving farther from own bomb even before fully leaving blast line
+          const retreat = player.aiState?.postBombRetreat;
+          if (retreat) {
+            const currentDistance = Math.abs(currentRow - retreat.row) + Math.abs(currentCol - retreat.col);
+            const targetDistance = Math.abs(targetRow - retreat.row) + Math.abs(targetCol - retreat.col);
+            if (targetDistance > currentDistance && this.isPositionSafeFromBombs(targetRow, targetCol)) {
+              retreatMoves.push(direction);
+            }
+          }
+        }
+      }
+    }
+
+    return retreatMoves;
+  }
+
+  chooseBestPostBombMove(player, moves) {
+    if (moves.length === 0) return null;
+    if (moves.length === 1) return moves[0];
+
+    if (!this.isPostBombRetreatActive(player)) {
+      return this.chooseBestEscapeMove(moves, player);
+    }
+
+    const retreat = player.aiState.postBombRetreat;
+    let bestMove = moves[0];
+    let bestDistance = -1;
+
+    for (const direction of moves) {
+      let targetRow = player.row;
+      let targetCol = player.col;
+
+      switch (direction) {
+        case 'up': targetRow--; break;
+        case 'down': targetRow++; break;
+        case 'left': targetCol--; break;
+        case 'right': targetCol++; break;
+      }
+
+      const distance = Math.abs(targetRow - retreat.row) + Math.abs(targetCol - retreat.col);
+      if (distance > bestDistance) {
+        bestDistance = distance;
+        bestMove = direction;
+      }
+    }
+
+    return bestMove;
   }
 
   /**
@@ -515,6 +731,13 @@ export class AIController {
    * Check if a position is safe from bomb explosions
    */
   isPositionSafeFromBombs(row, col) {
+    // Active flames are immediately dangerous for their full lifetime
+    if (this.gameState.explosions && this.gameState.explosions.some(explosion =>
+      explosion.timer > 0 && explosion.row === row && explosion.col === col
+    )) {
+      return false;
+    }
+
     for (const bomb of this.gameState.bombs) {
       if (this.isPositionInExplosionRange(row, col, bomb)) {
         // Check if bomb is about to explode (less than 1 second left)
@@ -630,6 +853,16 @@ export class AIController {
    */
   getMinimumBombDistance(row, col) {
     let minDistance = Infinity;
+
+    // Consider active flame tiles as immediate threats
+    if (this.gameState.explosions) {
+      for (const explosion of this.gameState.explosions) {
+        if (explosion.timer > 0) {
+          const distance = Math.abs(row - explosion.row) + Math.abs(col - explosion.col);
+          minDistance = Math.min(minDistance, distance);
+        }
+      }
+    }
     
     for (const bomb of this.gameState.bombs) {
       // Only consider bombs that are about to explode
@@ -928,6 +1161,11 @@ export class AIController {
       return;
     }
 
+    // Only assign new AI targets when player is aligned to grid center
+    if (!this.isPlayerGridAligned(player)) {
+      return;
+    }
+
     let targetRow = player.row;
     let targetCol = player.col;
 
@@ -950,9 +1188,24 @@ export class AIController {
         break;
     }
 
+    // Validate target tile before assigning movement
+    if (!this.isValidMove(targetRow, targetCol)) {
+      player.targetRow = null;
+      player.targetCol = null;
+      return;
+    }
+
     // Set the target (this triggers the existing movement system)
     player.targetRow = targetRow;
     player.targetCol = targetCol;
+  }
+
+  isPlayerGridAligned(player) {
+    const rowPrecise = typeof player.rowPrecise === 'number' ? player.rowPrecise : player.row;
+    const colPrecise = typeof player.colPrecise === 'number' ? player.colPrecise : player.col;
+    const rowOffset = Math.abs(rowPrecise - Math.round(rowPrecise));
+    const colOffset = Math.abs(colPrecise - Math.round(colPrecise));
+    return rowOffset < 0.0001 && colOffset < 0.0001;
   }
 
   /**

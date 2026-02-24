@@ -348,7 +348,6 @@ export class GameState {
 
     // Center explosion
     explosions.push({ row: centerRow, col: centerCol, timer: 0.6 });
-    this.checkExplosionHit(centerRow, centerCol);
 
     // Directional explosions
     for (let dir of directions) {
@@ -363,7 +362,6 @@ export class GameState {
         if (this.map[row][col] === TILE_WALL) break;
 
         explosions.push({ row, col, timer: 0.6 });
-        this.checkExplosionHit(row, col);
 
         // Hit block
         if (this.map[row][col] === TILE_BLOCK) {
@@ -384,11 +382,19 @@ export class GameState {
   }
 
   /**
-   * Check if player is hit by explosion
+   * Apply continuous flame damage while explosions are active
    */
-  checkExplosionHit(row, col) {
+  applyExplosionDamage() {
+    if (this.explosions.length === 0) return;
+
     for (const [, player] of this.players) {
-      if (player.isAlive && !this.isPlayerInvulnerable(player) && player.row === row && player.col === col) {
+      if (!player.isAlive || this.isPlayerInvulnerable(player)) continue;
+
+      const onFlame = this.explosions.some(explosion => (
+        explosion.row === player.row && explosion.col === player.col
+      ));
+
+      if (onFlame) {
         this.damagePlayer(player.id);
       }
     }
@@ -459,6 +465,9 @@ export class GameState {
    * Update and clear expired explosions
    */
   updateExplosions(dt) {
+    // Continuous damage for full flame lifetime
+    this.applyExplosionDamage();
+
     for (let i = this.explosions.length - 1; i >= 0; i--) {
       this.explosions[i].timer -= dt;
       if (this.explosions[i].timer <= 0) {

@@ -315,14 +315,6 @@ const GameScene = {
   },
 
   explodeTile(row, col) {
-    // Check if any player is on this tile
-    for (let player of this.players) {
-      const playerPos = player.getPosition();
-      if (playerPos.row === row && playerPos.col === col && player.isAlive && !player.isInvulnerable()) {
-        player.takeDamage();
-      }
-    }
-
     // Show fire animation effect
     if (this.tileElements[row] && this.tileElements[row][col]) {
       const tile = this.tileElements[row][col];
@@ -336,6 +328,23 @@ const GameScene = {
         tile: tile
       });
       tile.classList.add('fire', 'fire-1');
+    }
+  },
+
+  applyExplosionDamage() {
+    if (!this.explosions || this.explosions.length === 0) return;
+
+    for (let player of this.players) {
+      if (!player.isAlive || player.isInvulnerable()) continue;
+
+      const playerPos = player.getPosition();
+      const onFlame = this.explosions.some(explosion => (
+        explosion.row === playerPos.row && explosion.col === playerPos.col
+      ));
+
+      if (onFlame) {
+        player.takeDamage();
+      }
     }
   },
 
@@ -508,23 +517,6 @@ const GameScene = {
       bomb.update(dt);
     }
 
-    // Update explosions
-    for (let i = this.explosions.length - 1; i >= 0; i--) {
-      const explosion = this.explosions[i];
-      explosion.timer -= dt;
-      if (explosion.timer <= 0) {
-        // Remove fire animation and any bomb-related classes
-        explosion.tile.classList.remove('fire', 'fire-1', 'fire-2', 'bomb', 'bomb-black', 'bomb-red', 'exploding', 'frame-1', 'frame-2');
-        this.explosions.splice(i, 1);
-      } else {
-        // Animate fire frames (alternate between fire-1 and fire-2 images)
-        const frameProgress = (0.6 - explosion.timer) / 0.6;
-        const fireImage = frameProgress < 0.5 ? 'fire-1' : 'fire-2';
-        explosion.tile.classList.remove('fire-1', 'fire-2');
-        explosion.tile.classList.add('fire', fireImage);
-      }
-    }
-    
     // Check for expired bombs and create explosions
     for (let i = this.bombs.length - 1; i >= 0; i--) {
       const bomb = this.bombs[i];
@@ -539,6 +531,26 @@ const GameScene = {
         if (owner) {
           owner.removeBomb();
         }
+      }
+    }
+
+    // Apply continuous damage while flames are active
+    this.applyExplosionDamage();
+
+    // Update explosions
+    for (let i = this.explosions.length - 1; i >= 0; i--) {
+      const explosion = this.explosions[i];
+      explosion.timer -= dt;
+      if (explosion.timer <= 0) {
+        // Remove fire animation and any bomb-related classes
+        explosion.tile.classList.remove('fire', 'fire-1', 'fire-2', 'bomb', 'bomb-black', 'bomb-red', 'exploding', 'frame-1', 'frame-2');
+        this.explosions.splice(i, 1);
+      } else {
+        // Animate fire frames (alternate between fire-1 and fire-2 images)
+        const frameProgress = (0.6 - explosion.timer) / 0.6;
+        const fireImage = frameProgress < 0.5 ? 'fire-1' : 'fire-2';
+        explosion.tile.classList.remove('fire-1', 'fire-2');
+        explosion.tile.classList.add('fire', fireImage);
       }
     }
     
