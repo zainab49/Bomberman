@@ -14,6 +14,7 @@ const LobbyScene = {
   roomCode: '',
   gameMode: '',
   pendingStart: false,
+  isChatOpen: false,
   
   // Timer state
   lobbyStartTime: 0,        // When players first entered lobby
@@ -153,9 +154,12 @@ const LobbyScene = {
       classes: ['lobby-content', 'lobby-content--chat-left'],
       parent: container,
     });
+    this.content = content;
 
     this.createChatPanel(content);
     this.bindChatEvents();
+    this.createChatToggle(container);
+    this.bindResponsiveLayout();
 
     // Players panel
     const mainPanel = create('div', {
@@ -323,9 +327,11 @@ const LobbyScene = {
 
   createChatPanel(parent) {
     const chatPanel = create('div', {
-      classes: ['chat-panel', 'chat-panel-corner'],
+      classes: ['chat-panel', 'chat-panel-corner', 'lobby-chat-panel'],
       parent,
     });
+
+    this.chatPanel = chatPanel;
 
     const chatHeader = create('div', {
       classes: 'chat-header',
@@ -357,6 +363,50 @@ const LobbyScene = {
       classes: 'chat-input',
       parent: inputArea,
     });
+  },
+
+  createChatToggle(parent) {
+    this.chatToggleButton = create('button', {
+      text: 'Chat',
+      classes: 'chat-toggle-button',
+      parent,
+      events: {
+        click: () => this.toggleChatPanel(),
+      },
+    });
+  },
+
+  bindResponsiveLayout() {
+    if (this.resizeHandler) return;
+    this.resizeHandler = () => this.updateResponsiveLayout();
+    window.addEventListener('resize', this.resizeHandler);
+    this.updateResponsiveLayout();
+  },
+
+  isCompactLayout() {
+    return window.innerWidth <= 1200;
+  },
+
+  toggleChatPanel() {
+    if (!this.isCompactLayout()) return;
+    this.isChatOpen = !this.isChatOpen;
+    this.updateResponsiveLayout();
+  },
+
+  updateResponsiveLayout() {
+    if (!this.content || !this.chatToggleButton) return;
+    const isCompact = this.isCompactLayout();
+    this.content.classList.toggle('compact-layout', isCompact);
+
+    if (!isCompact) {
+      this.content.classList.remove('chat-open');
+      this.chatToggleButton.style.display = 'none';
+      this.isChatOpen = false;
+      return;
+    }
+
+    this.chatToggleButton.style.display = 'inline-flex';
+    this.content.classList.toggle('chat-open', this.isChatOpen);
   },
 
   bindChatEvents() {

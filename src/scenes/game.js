@@ -136,7 +136,7 @@ const GameScene = {
       parent: this.gameOverModal
     });
     
-    create("h2", {
+    this.gameOverTitle = create("h2", {
       text: "GAME OVER",
       classes: "game-over-title",
       parent: gameOverContent
@@ -357,7 +357,10 @@ const GameScene = {
     }
   },
   
-  showGameOverModal(message = "You ran out of lives!", title = "GAME OVER") {
+  showGameOverModal(message = "You ran out of lives!", title = "GAME OVER!") {
+    if (this.gameOverTitle) {
+      this.gameOverTitle.textContent = title;
+    }
     if (this.gameOverMessage) {
       this.gameOverMessage.textContent = message;
     }
@@ -384,7 +387,7 @@ const GameScene = {
     // Check if human player died
     if (humanPlayer && humanPlayer.isDead()) {
       this.gameOver = true;
-      this.showGameOverModal("You ran out of lives!", "GAME OVER");
+      this.showGameOverModal("You ran out of lives!", "GAME OVER!");
       console.log("GAME OVER! Human player has no lives left.");
       return;
     }
@@ -398,7 +401,7 @@ const GameScene = {
     
     if (aiPlayers.length > 0 && aliveAIPlayers.length === 0 && humanPlayer && !humanPlayer.isDead()) {
       this.gameOver = true;
-      this.showGameOverModal("Congratulations! You defeated all opponents!", "VICTORY!");
+      this.showGameOverModal("Congratulations! You defeated all opponents!", "YOU WON!");
       console.log("VICTORY! All AI players have been eliminated.");
       return;
     }

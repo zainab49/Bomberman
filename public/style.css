@@ -465,9 +465,14 @@ body::after {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
+  gap: 12px;
   flex: 1;
   min-width: 0; /* Prevent flex item from overflowing */
+}
+
+.multiplayer-game-content {
+  width: fit-content;
+  flex: 0 0 auto;
 }
 
 /* Solo game container - centers game and contains lives display */
@@ -563,12 +568,15 @@ body::after {
   grid-template-rows: 1fr 1fr;
 }
 
-/* Keep fixed positioning for multiplayer lives */
+/* Keep multiplayer lives anchored above the map area */
 .game-layout .lives-display {
-  position: fixed;
-  top: 16px;
-  left: 16px;
+  position: relative;
+  top: 0;
+  left: 0;
   z-index: 30;
+  text-align: left;
+  width: 100%;
+  margin: 0 0 8px;
 }
 
 .player-lives-row {
@@ -1503,18 +1511,30 @@ body::after {
 }
 
 .lobby-content--chat-left {
+  display: flex;
   flex-direction: row;
-  align-items: flex-start;
-  max-width: 1100px;
+  align-items: stretch;
+  max-width: 1200px;
   justify-content: center;
+  gap: 16px;
 }
 
-.lobby-content--chat-left .chat-panel {
-  width: min(320px, 92vw);
+.lobby-content--chat-left .lobby-chat-panel {
+  flex: 1 1 0;
+  width: auto;
+  max-width: none;
+  align-self: stretch;
+  margin: 0;
+  max-height: calc(100vh - 220px);
 }
 
 .lobby-content--chat-left .lobby-main {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.lobby-content--chat-left .lobby-chat-panel .chat-messages {
+  max-height: calc(100vh - 360px);
 }
 
 /* Left Panel - Players & Status */
@@ -1774,15 +1794,16 @@ body::after {
 .chat-panel-corner {
   position: relative;
   width: clamp(280px, 25vw, 320px);
-  max-height: min(70vh, 500px);
+  max-height: calc(100vh - 24px);
   z-index: 20;
   transition: all 0.3s ease;
   flex-shrink: 0;
   align-self: flex-start;
+  margin: 0;
 }
 
 .chat-panel-corner .chat-messages {
-  max-height: min(40vh, 300px);
+  max-height: calc(100vh - 180px);
   min-height: 150px;
   overflow-y: auto;
 }
@@ -1794,14 +1815,92 @@ body::after {
 
 .game-layout {
   display: flex;
-  gap: 20px;
+  gap: 16px;
   justify-content: center;
   align-items: flex-start;
   flex-wrap: nowrap;
-  max-width: 100vw;
+  max-width: 100%;
   width: 100%;
+  min-height: 100vh;
   box-sizing: border-box;
-  padding: 20px;
+  padding: 12px;
+  overflow: hidden;
+}
+
+.chat-toggle-button {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 35;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0.55rem 1rem;
+  background: rgba(15, 36, 24, 0.92);
+  border: 2px solid var(--fae-glow);
+  color: var(--fae-glow);
+  font-family: 'Papyrus', 'Segoe Print', 'Trebuchet MS', serif;
+  font-size: 0.95rem;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.chat-toggle-button:hover {
+  border-color: var(--fae-bloom);
+  color: var(--fae-bloom);
+}
+
+.lobby-content.compact-layout {
+  max-width: 100%;
+  align-items: center;
+}
+
+.lobby-content.compact-layout .lobby-main {
+  width: min(100%, 760px);
+}
+
+.lobby-content.compact-layout .lobby-chat-panel {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  width: min(340px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  transform: translateX(calc(100% + 16px));
+  opacity: 0;
+  pointer-events: none;
+  z-index: 32;
+}
+
+.lobby-content.compact-layout.chat-open .lobby-chat-panel {
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.lobby-content.compact-layout .lobby-chat-panel .chat-messages {
+  max-height: calc(100vh - 170px);
+  min-height: 120px;
+}
+
+.game-layout.compact-layout {
+  justify-content: center;
+}
+
+.game-layout.compact-layout .chat-panel-corner {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  width: min(340px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  transform: translateX(calc(100% + 16px));
+  opacity: 0;
+  pointer-events: none;
+}
+
+.game-layout.compact-layout.chat-open .chat-panel-corner {
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .menu-info {
@@ -2000,8 +2099,7 @@ body::after {
   }
 
   .lobby-content--chat-left {
-    flex-direction: column;
-    align-items: center;
+    gap: 10px;
   }
 
   .players-grid {
@@ -2013,26 +2111,18 @@ body::after {
   }
 
   .game-layout {
-    flex-direction: column;
-    align-items: center;
     padding: 10px;
-    gap: 15px;
+    gap: 10px;
   }
 
-  /* Mobile chat adjustments */
   .chat-panel-corner {
     width: min(95vw, 350px);
-    max-height: min(40vh, 300px);
-    order: 2; /* Show chat after map on mobile */
+    max-height: calc(100vh - 20px);
   }
 
   .chat-panel-corner .chat-messages {
-    max-height: min(25vh, 200px);
+    max-height: calc(100vh - 170px);
     min-height: 120px;
-  }
-
-  .map {
-    order: 1; /* Show map first on mobile */
   }
 }
 

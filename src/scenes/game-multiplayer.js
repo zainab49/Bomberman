@@ -34,26 +34,31 @@ const GameSceneMultiplayer = {
     this.hostId = null;
     this.lastResetNonce = null;
     this.isMenuOpen = false;
+    this.isChatOpen = false;
 
     const root = getRoot();
     clear(root);
 
-    // Header/HUD
-    this.hud = create('div', { classes: 'lives-display', parent: root });
     this.createGameMenu(root);
     this.bindMenuShortcut();
+    this.bindGameplayKeyGuards();
 
     // Layout container
     this.layout = create('div', { classes: 'game-layout', parent: root });
 
-    this.createChatPanel(this.layout);
-    this.bindChatEvents();
-
     // Game content wrapper
-    this.gameContent = create('div', { classes: 'game-content', parent: this.layout });
+    this.gameContent = create('div', { classes: ['game-content', 'multiplayer-game-content'], parent: this.layout });
+
+    // Header/HUD (anchored above map in game content like solo)
+    this.hud = create('div', { classes: 'lives-display', parent: this.gameContent });
 
     // Map container
     this.mapContainer = create('div', { classes: 'map', parent: this.gameContent });
+
+    this.createChatPanel(this.layout);
+    this.bindChatEvents();
+    this.createChatToggle(root);
+    this.bindResponsiveLayout();
 
     // Game Over modal
     this.gameOverModal = create('div', { classes: 'game-over-modal', styles: { display: 'none' }, parent: root });
@@ -298,6 +303,61 @@ const GameSceneMultiplayer = {
     window.addEventListener('keydown', this.menuKeyHandler);
   },
 
+  bindGameplayKeyGuards() {
+    if (this.gameplayKeyHandler) return;
+    this.gameplayKeyHandler = (event) => {
+      if (event.code !== 'Space') return;
+      const isChatFocused = this.chatInput && document.activeElement === this.chatInput;
+      if (isChatFocused) return;
+      event.preventDefault();
+    };
+    window.addEventListener('keydown', this.gameplayKeyHandler);
+  },
+
+  bindResponsiveLayout() {
+    if (this.resizeHandler) return;
+    this.resizeHandler = () => this.updateResponsiveLayout();
+    window.addEventListener('resize', this.resizeHandler);
+    this.updateResponsiveLayout();
+  },
+
+  isCompactLayout() {
+    return window.innerWidth <= 1200;
+  },
+
+  createChatToggle(parent) {
+    this.chatToggleButton = create('button', {
+      text: 'Chat',
+      classes: 'chat-toggle-button',
+      parent,
+      events: {
+        click: () => this.toggleChatPanel(),
+      },
+    });
+  },
+
+  toggleChatPanel() {
+    if (!this.isCompactLayout()) return;
+    this.isChatOpen = !this.isChatOpen;
+    this.updateResponsiveLayout();
+  },
+
+  updateResponsiveLayout() {
+    if (!this.layout || !this.chatToggleButton) return;
+    const isCompact = this.isCompactLayout();
+    this.layout.classList.toggle('compact-layout', isCompact);
+
+    if (!isCompact) {
+      this.layout.classList.remove('chat-open');
+      this.chatToggleButton.style.display = 'none';
+      this.isChatOpen = false;
+      return;
+    }
+
+    this.chatToggleButton.style.display = 'inline-flex';
+    this.layout.classList.toggle('chat-open', this.isChatOpen);
+  },
+
   toggleMenu() {
     this.isMenuOpen = !this.isMenuOpen;
     if (this.isMenuOpen) {
@@ -366,6 +426,8 @@ const GameSceneMultiplayer = {
     // Create container for all players' lives
     const livesContainer = document.createElement('div');
     livesContainer.className = 'multiplayer-lives-container';
+    const playerCount = players.length;
+    livesContainer.classList.add(`players-${playerCount}`);
     
     // Sort players: local player first, then by ID
     const sortedPlayers = [...players].sort((a, b) => {
@@ -382,28 +444,44 @@ const GameSceneMultiplayer = {
       if (player.id === this.localPlayerId) {
         playerLivesDiv.classList.add('local-player');
       }
+
+      // Add dead player styling if lives are 0
+      const isDead = player.lives <= 0;
+      if (isDead) {
+        playerLivesDiv.classList.add('dead-player');
+      }
       
       // Player name/nickname
       const nameSpan = document.createElement('span');
       nameSpan.className = 'player-name';
-      nameSpan.textContent = `${player.nickname || `Player ${player.id}`}: `;
+      nameSpan.textContent = player.id === this.localPlayerId
+        ? 'You: '
+        : `${player.nickname || `Player ${player.id}`}: `;
       playerLivesDiv.appendChild(nameSpan);
-      
-      // Lives count as text
-      const livesSpan = document.createElement('span');
-      livesSpan.className = 'lives-count';
-      livesSpan.textContent = `${player.lives} ${player.lives === 1 ? 'life' : 'lives'}`;
-      playerLivesDiv.appendChild(livesSpan);
-      
-      // Hearts visual
-      const hearts = document.createElement('span');
-      hearts.className = 'lives-hearts';
-      for (let i = 0; i < Math.max(0, player.lives); i++) {
-        const heart = document.createElement('span');
-        heart.className = 'heart';
-        hearts.appendChild(heart);
+
+      if (isDead) {
+        // Dead player indicator
+        const skullSpan = document.createElement('span');
+        skullSpan.className = 'dead-indicator';
+        skullSpan.textContent = '💀';
+        playerLivesDiv.appendChild(skullSpan);
+      } else {
+        // Lives count as text
+        const livesSpan = document.createElement('span');
+        livesSpan.className = 'lives-count';
+        livesSpan.textContent = `${player.lives} ${player.lives === 1 ? 'life' : 'lives'}`;
+        playerLivesDiv.appendChild(livesSpan);
+        
+        // Hearts visual
+        const hearts = document.createElement('span');
+        hearts.className = 'lives-hearts';
+        for (let i = 0; i < Math.max(0, player.lives); i++) {
+          const heart = document.createElement('span');
+          heart.className = 'heart';
+          hearts.appendChild(heart);
+        }
+        playerLivesDiv.appendChild(hearts);
       }
-      playerLivesDiv.appendChild(hearts);
       
       livesContainer.appendChild(playerLivesDiv);
     }
