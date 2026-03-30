@@ -1217,16 +1217,17 @@ body::after {
 .nickname-mode-buttons {
   display: flex;
   flex-direction: row;
-  gap: 0.75rem;
+  flex-wrap: nowrap;
+  gap: 0.5rem;
   width: 100%;
   justify-content: space-between;
 }
 
 .nickname-mode-buttons .start-button,
 .nickname-mode-buttons .solo-button {
-  width: 48%;
-  padding: 0.8rem 1rem;
-  font-size: 1rem;
+  width: calc((100% - 1rem) / 3);
+  padding: 0.55rem 0.65rem;
+  font-size: 0.88rem;
 }
 
 .game-instructions {

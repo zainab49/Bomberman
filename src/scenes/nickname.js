@@ -1,13 +1,13 @@
 import { getRoot, clear, create } from '../framework/dom.js';
 import { setScene } from '../framework/state.js';
-import { networkClient } from '../framework/network.js';
-import MultiplayerMenuScene from './multiplayer-menu.js';
 import LobbySceneSolo from './lobby.js';
+import LobbySceneMultiplayer from './lobby-multiplayer.js';
 
 // Global variables to store nickname, character choice, and game mode
 let playerNickname = "";
 let playerCharacter = "mystic";
 let gameMode = "multiplayer"; // "multiplayer" or "solo"
+let selectedMultiplayerMode = "normal"; // "normal" or "teams"
 
 const NicknameScene = {
   init() {
@@ -159,21 +159,27 @@ const NicknameScene = {
       parent: rightPanel
     });
 
-    // Button container for Multiplayer and Solo Mode
+    // Button container for available modes
     const buttonContainer = create("div", {
       classes: "nickname-mode-buttons",
       parent: rightPanel
     });
 
-    this.startButton = create("button", {
-      text: "Multiplayer",
-      classes: "start-button",
+    this.soloButton = create("button", {
+      text: "SOLO",
+      classes: ["solo-button", "mode-select-button"],
       parent: buttonContainer
     });
 
-    this.soloButton = create("button", {
-      text: "Solo Mode",
-      classes: "solo-button",
+    this.pvpButton = create("button", {
+      text: "P vs P",
+      classes: ["start-button", "mode-select-button"],
+      parent: buttonContainer
+    });
+
+    this.teamsButton = create("button", {
+      text: "2 vs 2",
+      classes: ["start-button", "mode-select-button"],
       parent: buttonContainer
     });
 
@@ -203,22 +209,29 @@ const NicknameScene = {
   },
 
   bindEvents() {
-    // Start button click (Join Lobby)
-    this.startButton.addEventListener('click', () => {
-      gameMode = "multiplayer";
+    this.soloButton.addEventListener('click', () => {
+      gameMode = "solo";
+      selectedMultiplayerMode = "normal";
       this.handleStartGame();
     });
 
-    // Solo button click
-    this.soloButton.addEventListener('click', () => {
-      gameMode = "solo";
+    this.pvpButton.addEventListener('click', () => {
+      gameMode = "multiplayer";
+      selectedMultiplayerMode = "normal";
+      this.handleStartGame();
+    });
+
+    this.teamsButton.addEventListener('click', () => {
+      gameMode = "multiplayer";
+      selectedMultiplayerMode = "teams";
       this.handleStartGame();
     });
 
     // Enter key on input
     this.nicknameInput.addEventListener('keypress', (e) => {
       if (e.key === 'Enter') {
-        gameMode = "multiplayer"; // Default to multiplayer on Enter key
+        gameMode = "multiplayer";
+        selectedMultiplayerMode = "normal";
         this.handleStartGame();
       }
     });
@@ -287,10 +300,12 @@ const NicknameScene = {
     }
 
     // Disable buttons and show loading state
-    this.startButton.disabled = true;
     this.soloButton.disabled = true;
-    this.startButton.textContent = "Starting...";
+    this.pvpButton.disabled = true;
+    this.teamsButton.disabled = true;
     this.soloButton.textContent = "Starting...";
+    this.pvpButton.textContent = "Starting...";
+    this.teamsButton.textContent = "Starting...";
     
     playerNickname = nickname;
     playerCharacter = this.selectedCharacterId;
@@ -298,7 +313,7 @@ const NicknameScene = {
     console.log(`[Nickname] Starting ${gameMode} mode with nickname: ${nickname}, character: ${this.selectedCharacterId}`);
     
     // Route to appropriate scene based on game mode
-    const targetScene = gameMode === "solo" ? LobbySceneSolo : MultiplayerMenuScene;
+    const targetScene = gameMode === "solo" ? LobbySceneSolo : LobbySceneMultiplayer;
     
     // Small delay for better UX
     setTimeout(() => {
@@ -316,4 +331,4 @@ const NicknameScene = {
 };
 
 export default NicknameScene;
-export { playerNickname, playerCharacter, gameMode };
+export { playerNickname, playerCharacter, gameMode, selectedMultiplayerMode };

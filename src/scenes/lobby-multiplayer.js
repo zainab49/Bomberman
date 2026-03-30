@@ -2,8 +2,7 @@ import { getRoot, clear, create } from '../framework/dom.js';
 import { setScene } from '../framework/state.js';
 import { networkClient } from '../framework/network.js';
 import GameSceneMultiplayer from './game-multiplayer.js';
-import NicknameScene, { playerCharacter, playerNickname } from './nickname.js';
-import { selectedMultiplayerMode, joinRoomCode } from './multiplayer-menu.js';
+import NicknameScene, { playerCharacter, playerNickname, selectedMultiplayerMode } from './nickname.js';
 
 const LobbyScene = {
   players: [],
@@ -11,7 +10,6 @@ const LobbyScene = {
   gameState: null,
   lastChatSentAt: 0,
   lastChatSentMessage: '',
-  roomCode: '',
   gameMode: '',
   pendingStart: false,
   isChatOpen: false,
@@ -38,20 +36,18 @@ const LobbyScene = {
       return;
     }
 
-    // Set game mode to multiplayer (no AI players)
-    networkClient.send('setGameMode', { gameMode: 'multiplayer' });
-
     // Set up message handlers
     this.setupMessageHandlers();
 
     // Create UI
     this.createUI();
+    this.gameMode = selectedMultiplayerMode;
+    this.updateModeDisplay();
 
     // Send join message
     networkClient.send('join', {
       nickname: playerNickname,
       character: playerCharacter,
-      roomCode: joinRoomCode,
       gameMode: selectedMultiplayerMode,
     });
   },
@@ -60,10 +56,6 @@ const LobbyScene = {
     networkClient.on('joinSuccess', (payload) => {
       console.log('[Lobby] Join successful:', payload);
       this.gameState = payload;
-      if (payload?.roomCode) {
-        this.roomCode = payload.roomCode;
-        this.updateRoomCodeDisplay();
-      }
       if (payload?.gameMode) {
         this.gameMode = payload.gameMode;
         this.updateModeDisplay();
@@ -73,14 +65,10 @@ const LobbyScene = {
     networkClient.on('lobbyState', (payload) => {
       console.log('[Lobby] Received lobby state:', payload);
       this.players = payload.players || [];
-      if (payload?.roomCode) {
-        this.roomCode = payload.roomCode;
-      }
       if (payload?.gameMode) {
         this.gameMode = payload.gameMode;
       }
       this.updatePlayersDisplay();
-      this.updateRoomCodeDisplay();
       this.updateModeDisplay();
     });
 
@@ -134,12 +122,6 @@ const LobbyScene = {
     this.statusDisplay = create('p', {
       text: 'Waiting for players...',
       classes: 'lobby-subtitle',
-      parent: header,
-    });
-
-    this.roomCodeDisplay = create('div', {
-      text: 'Room Code: ----',
-      classes: 'lobby-room-code',
       parent: header,
     });
 
@@ -266,15 +248,9 @@ const LobbyScene = {
     this.updateLobbyStatus();
   },
 
-  updateRoomCodeDisplay() {
-    if (!this.roomCodeDisplay) return;
-    const codeText = this.roomCode ? this.roomCode : '----';
-    this.roomCodeDisplay.textContent = `Room Code: ${codeText}`;
-  },
-
   updateModeDisplay() {
     if (!this.modeDisplay) return;
-    const modeText = this.gameMode === 'teams' ? '2 vs 2 Teams' : 'Normal';
+    const modeText = this.gameMode === 'teams' ? '2 vs 2' : 'P vs P';
     this.modeDisplay.textContent = `Mode: ${modeText}`;
   },
 

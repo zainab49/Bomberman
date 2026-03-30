@@ -8,8 +8,12 @@ import { GameServer } from './src/server/GameServer.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Initialize game server
-const gameServer = new GameServer();
+// Initialize one fixed lobby per multiplayer mode
+const multiplayerServers = {
+  normal: new GameServer('normal'),
+  teams: new GameServer('teams'),
+};
+let nextPlayerId = 1;
 
 const server = http.createServer((req, res) => {
   // Handle missing favicon quietly to avoid console noise
@@ -91,22 +95,42 @@ const wss = new WebSocketServer({ server });
 wss.on('connection', (ws) => {
   console.log('[WebSocket] New connection');
 
-  // Assign playerId and register client
-  const playerId = gameServer.nextPlayerId;
-  gameServer.addClient(playerId, ws);
-  gameServer.nextPlayerId++;
+  const playerId = nextPlayerId++;
+  let assignedServer = null;
 
   // Handle incoming messages from this client
   ws.on('message', (data) => {
     try {
-      gameServer.handleMessage(playerId, JSON.parse(data));
+      const message = JSON.parse(data);
+
+      if (!assignedServer) {
+        if (message.type === 'setGameMode') {
+          return;
+        }
+
+        if (message.type !== 'join') {
+          ws.send(JSON.stringify({
+            type: 'error',
+            payload: { message: 'Join a game mode before sending other actions.' },
+          }));
+          return;
+        }
+
+        const requestedMode = message.payload?.gameMode === 'teams' ? 'teams' : 'normal';
+        assignedServer = multiplayerServers[requestedMode];
+        assignedServer.addClient(playerId, ws);
+      }
+
+      assignedServer.handleMessage(playerId, message);
     } catch (err) {
       console.error(`[WebSocket] Error processing message from Player ${playerId}:`, err);
     }
   });
 
   ws.on('close', () => {
-    gameServer.handleDisconnection(playerId);
+    if (assignedServer) {
+      assignedServer.handleDisconnection(playerId);
+    }
   });
 });
 
@@ -118,5 +142,5 @@ server.listen(PORT, () => {
   // console.log('Simple rate limiting active - no complex anti-cheat');
 });
 
-// Make gameServer globally accessible for debugging
-global.gameServer = gameServer;
+// Make multiplayer servers globally accessible for debugging
+global.gameServers = multiplayerServers;

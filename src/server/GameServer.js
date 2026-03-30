@@ -6,7 +6,7 @@ import { AIController } from './AIController.js';
  * Handles WebSocket connections, player management, lobby, and game loop
  */
 export class GameServer {
-  constructor() {
+  constructor(defaultMatchType = 'normal') {
     this.gameState = new GameState();
     this.aiController = new AIController(this.gameState);
     this.clients = new Map(); // playerId -> { ws, nickname, character, ready }
@@ -17,10 +17,10 @@ export class GameServer {
     this.inLobby = true;
     this.MIN_PLAYERS_TO_START = 1; // Allow games with any number of human players (no AI)
     this.hostId = null;
-    this.roomCode = null;
     this.resetNonce = 0;
     this.gameMode = 'multiplayer'; // 'solo' or 'multiplayer'
-    this.matchType = 'normal'; // 'normal' or 'teams'
+    this.defaultMatchType = defaultMatchType;
+    this.matchType = defaultMatchType; // 'normal' or 'teams'
     this.lastPerformanceLog = 0; // Track when we last logged performance
     
     // Advanced tick rate optimization
@@ -165,7 +165,7 @@ export class GameServer {
         this.setGameMode(payload.gameMode);
         break;
       case 'join':
-        this.playerJoin(playerId, payload.nickname, payload.character, payload.roomCode, payload.gameMode);
+        this.playerJoin(playerId, payload.nickname, payload.character, payload.gameMode);
         break;
       case 'setReady':
         this.setPlayerReady(playerId, payload.ready);
@@ -218,16 +218,7 @@ export class GameServer {
   /**
    * Handle player join
    */
-  playerJoin(playerId, nickname, character, roomCode, gameMode) {
-    if (!this.isValidJoinCode(roomCode)) {
-      const ws = this.clients.get(playerId)?.ws;
-      if (ws && ws.readyState === 1) {
-        ws.send(JSON.stringify({ type: 'error', payload: { message: 'Invalid room code.' } }));
-        ws.close();
-      }
-      return;
-    }
-
+  playerJoin(playerId, nickname, character, gameMode) {
     if (this.gameState.players.size >= this.maxPlayers) {
       console.log(`[Server] Game full, rejecting Player ${playerId}`);
       const ws = this.clients.get(playerId)?.ws;
@@ -249,13 +240,10 @@ export class GameServer {
 
     if (this.hostId === null) {
       this.hostId = playerId;
-      if (!this.roomCode) {
-        this.roomCode = this.generateRoomCode();
-      }
       if (this.isValidMatchType(gameMode)) {
         this.matchType = gameMode;
       } else {
-        this.matchType = 'normal';
+        this.matchType = this.defaultMatchType;
       }
       this.broadcastHost();
     }
@@ -266,7 +254,7 @@ export class GameServer {
       // Send confirmation
       ws.send(JSON.stringify({
         type: 'joinSuccess',
-        payload: { playerId, player, roomCode: this.roomCode, gameMode: this.matchType },
+        payload: { playerId, player, gameMode: this.matchType },
       }));
 
       // Broadcast updated lobby state
@@ -455,10 +443,9 @@ export class GameServer {
     this.gameState = new GameState();
     this.aiController = new AIController(this.gameState); // Reset AI controller
     
-    // Clear room code and host so players can create new rooms
-    this.roomCode = null;
+    // Reset lobby ownership and restore the default mode for this server instance
     this.hostId = null;
-    this.matchType = 'normal';
+    this.matchType = this.defaultMatchType;
   }
 
   /**
@@ -525,7 +512,7 @@ export class GameServer {
 
     const message = JSON.stringify({
       type: 'lobbyState',
-      payload: { players, hostId: this.hostId, roomCode: this.roomCode, gameMode: this.matchType },
+      payload: { players, hostId: this.hostId, gameMode: this.matchType },
     });
 
     for (const [, client] of this.clients) {
@@ -914,8 +901,7 @@ export class GameServer {
     }
     if (this.clients.size === 0) {
       this.hostId = null;
-      this.roomCode = null;
-      this.matchType = 'normal';
+      this.matchType = this.defaultMatchType;
       return;
     }
     this.hostId = this.clients.keys().next().value;
@@ -1025,29 +1011,4 @@ export class GameServer {
     });
   }
 
-  generateRoomCode() {
-    const min = 100000;
-    const max = 999999;
-    return String(Math.floor(Math.random() * (max - min + 1)) + min);
-  }
-
-  isValidJoinCode(roomCode) {
-    const code = typeof roomCode === 'string' ? roomCode.trim() : '';
-    
-    // If no game is hosted yet, allow first player (host) to join with empty code
-    if (this.hostId === null || !this.roomCode) {
-      return true; // First player joining (will create room)
-    }
-    
-    // If a room already exists, check joiner has correct code
-    if (!code) {
-      return false; // Joining players must provide a code
-    }
-    
-    if (!/^\d{6}$/.test(code)) {
-      return false; // Must be 6 digits
-    }
-    
-    return code === this.roomCode; // Must match server's room code
-  }
 }

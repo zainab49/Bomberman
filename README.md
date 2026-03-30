@@ -33,7 +33,7 @@ This is a multiplayer implementation of the classic Bomberman game where 2-4 pla
 ### Prerequisites
 - Modern web browser (Chrome, Firefox, Safari, Edge)
 - Node.js (for WebSocket server)
-- Your custom mini-framework from previous project
+- custom mini-framework from previous project
 
 ### Installation
 
