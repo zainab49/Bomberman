@@ -27,6 +27,9 @@ const LobbyScene = {
 
     console.log('[Lobby] Initializing...');
 
+    // Reset timer state for fresh lobby session
+    this.resetTimerState();
+
     // Try to connect to server
     try {
       await networkClient.connect();
@@ -52,6 +55,17 @@ const LobbyScene = {
     });
   },
 
+  resetTimerState() {
+    console.log('[Lobby] Resetting timer state for fresh session');
+    this.lobbyStartTime = 0;
+    this.waitingPhase = true;
+    this.waitingTimeRemaining = 20;
+    this.readyTimeRemaining = 10;
+    this.showReadyButton = false;
+    this.isReady = false;
+    this.pendingStart = false;
+  },
+
   setupMessageHandlers() {
     networkClient.on('joinSuccess', (payload) => {
       console.log('[Lobby] Join successful:', payload);
@@ -64,10 +78,25 @@ const LobbyScene = {
 
     networkClient.on('lobbyState', (payload) => {
       console.log('[Lobby] Received lobby state:', payload);
+      const prevPlayerCount = this.players.length;
       this.players = payload.players || [];
+      const newPlayerCount = this.players.length;
+      
       if (payload?.gameMode) {
         this.gameMode = payload.gameMode;
       }
+      
+      // Reset timer if we drop below 2 players or if returning from a game
+      if (newPlayerCount < 2 && this.lobbyStartTime > 0) {
+        console.log('[Lobby] Player count dropped below 2, resetting timer');
+        this.resetTimerState();
+      }
+      // Also reset if this is a fresh lobby state update (like after a game)
+      else if (prevPlayerCount === 0 && newPlayerCount >= 2) {
+        console.log('[Lobby] Fresh lobby state with 2+ players, ensuring clean timer');
+        this.resetTimerState();
+      }
+      
       this.updatePlayersDisplay();
       this.updateModeDisplay();
     });
@@ -444,14 +473,28 @@ const LobbyScene = {
       return;
     }
 
+    // Need at least 2 players to start the 20-second waiting timer
     if (playerCount < 2) {
-      // Not enough players yet
+      // Not enough players yet - reset timer if it was started
+      if (this.lobbyStartTime > 0) {
+        console.log('[Lobby] Player count dropped below 2, resetting timer');
+        this.resetTimerState();
+      }
       return;
+    }
+
+    // Initialize timer when we first reach 2+ players
+    if (this.lobbyStartTime === 0) {
+      this.lobbyStartTime = Date.now();
+      this.waitingTimeRemaining = 20;
+      console.log('[Lobby] 2+ players joined - starting 20-second waiting phase');
     }
 
     if (this.waitingPhase) {
       // PHASE 1: Waiting for more players (0-20 seconds)
-      this.waitingTimeRemaining -= dt;
+      // Calculate time remaining based on actual elapsed time
+      const elapsedSeconds = (Date.now() - this.lobbyStartTime) / 1000;
+      this.waitingTimeRemaining = Math.max(0, 20 - elapsedSeconds);
       
       // If 4 players join before 20s, move to ready phase immediately
       if (playerCount === 4) {

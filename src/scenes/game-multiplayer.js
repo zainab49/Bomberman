@@ -4,6 +4,7 @@ import { isKeyDown } from '../framework/input.js';
 import { setScene } from '../framework/state.js';
 import { networkClient } from '../framework/network.js';
 import NicknameScene from './nickname.js';
+import LobbySceneMultiplayer from './lobby-multiplayer.js';
 
 const TILE_SIZE = 45;
 
@@ -66,6 +67,18 @@ const GameSceneMultiplayer = {
     create('h2', { text: 'GAME OVER', classes: 'game-over-title', parent: content });
     this.gameOverMsg = create('p', { text: 'Winner: --', classes: 'game-over-message', parent: content });
     const btns = create('div', { classes: 'button-container', parent: content });
+    
+    create('button', { 
+      text: 'Back to Lobby', 
+      classes: ['game-over-button','lobby-button'], 
+      parent: btns, 
+      events: { 
+        click: () => {
+          setScene(LobbySceneMultiplayer);
+        }
+      } 
+    });
+    
     create('button', { 
       text: 'Back to Home', 
       classes: ['game-over-button','home-button'], 
