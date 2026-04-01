@@ -33,7 +33,6 @@ const GameSceneMultiplayer = {
     this.frameCount = 0;
     this.isPaused = false;
     this.hostId = null;
-    this.lastResetNonce = null;
     this.isMenuOpen = false;
     this.isChatOpen = false;
 
@@ -160,9 +159,6 @@ const GameSceneMultiplayer = {
       this.hostId = state.hostId;
       this.updateMenuState();
     }
-    if (typeof state?.resetNonce === 'number' && state.resetNonce !== this.lastResetNonce) {
-      this.resetForState(state);
-    }
     this.lastState = state;
     this.buildMapIfNeeded(state.map);
     this.updateMapBlocks(state.map); // Update blocks in case any were destroyed
@@ -277,12 +273,6 @@ const GameSceneMultiplayer = {
     });
 
     this.menu = create('div', { classes: 'game-menu', parent });
-    this.resetButton = create('button', {
-      text: 'Reset',
-      classes: 'game-menu-button',
-      parent: this.menu,
-      events: { click: () => this.resetGame() },
-    });
     this.exitButton = create('button', {
       text: 'Exit',
       classes: 'game-menu-button',
@@ -368,46 +358,15 @@ const GameSceneMultiplayer = {
     if (this.menu) {
       this.menu.classList.toggle('is-open', this.isMenuOpen);
     }
-    if (this.resetButton) this.resetButton.disabled = !this.isHost();
   },
 
   isHost() {
     return this.hostId !== null && this.hostId === this.localPlayerId;
   },
 
-  resetGame() {
-    if (!this.isHost()) return;
-    networkClient.send('resetGame', {});
-  },
-
   exitGame() {
     networkClient.disconnect();
     setScene(NicknameScene);
-  },
-
-  resetForState(state) {
-    this.lastResetNonce = state.resetNonce;
-    this.isPaused = false;
-    this.isMenuOpen = false;
-    this.gameOverModal.style.display = 'none';
-    this.lastLives = null;
-    this.lastPlayersLives.clear();
-    this.lastInputs = { dir: null, space: false };
-
-    if (this.mapContainer) {
-      this.mapContainer.innerHTML = '';
-    }
-    this.tileElements = [];
-    for (const [, el] of this.playerSprites.entries()) {
-      el.remove();
-    }
-    this.playerSprites.clear();
-    this.serverPositions.clear();
-    this.displayPositions.clear();
-    this.animationTime.clear();
-    this.prevPlayerPositions.clear();
-    this.prevVisualStates.clear();
-    this.updateMenuState();
   },
 
   updateLivesDisplay(players) {
@@ -760,7 +719,7 @@ const GameSceneMultiplayer = {
     }
     this.gameOverModal.style.display = 'flex';
     
-    // If this is a true game end (not just a reset), disconnect and go home after a delay
+    // If this is a game end, disconnect and go home after a delay
     if (payload && payload.endGame) {
       setTimeout(() => {
         networkClient.disconnect();

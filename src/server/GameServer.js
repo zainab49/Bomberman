@@ -17,7 +17,6 @@ export class GameServer {
     this.inLobby = true;
     this.MIN_PLAYERS_TO_START = 1; // Allow games with any number of human players (no AI)
     this.hostId = null;
-    this.resetNonce = 0;
     this.gameMode = 'multiplayer'; // 'solo' or 'multiplayer'
     this.defaultMatchType = defaultMatchType;
     this.matchType = defaultMatchType; // 'normal' or 'teams'
@@ -172,9 +171,6 @@ export class GameServer {
         break;
       case 'startGame':
         this.startGame(playerId);
-        break;
-      case 'resetGame':
-        this.resetGame(playerId);
         break;
       case 'chat':
         this.handleChat(playerId, payload);
@@ -343,7 +339,6 @@ export class GameServer {
 
     this.inLobby = false;
     this.isRunning = true;
-    this.gameState.resetNonce = this.resetNonce;
     console.log(`[Server] ${this.gameMode} game started with ${this.gameState.players.size} players`);
 
     // Send game state to all clients to ensure they see all players
@@ -906,50 +901,6 @@ export class GameServer {
     }
     this.hostId = this.clients.keys().next().value;
     this.broadcastHost();
-  }
-
-  resetGame(requesterId) {
-    if (requesterId !== this.hostId) {
-      this.sendToPlayer(requesterId, 'error', { message: 'Only the host can reset the game.' });
-      return;
-    }
-    if (this.matchType === 'teams' && this.clients.size < 4) {
-      this.sendToPlayer(requesterId, 'error', { message: '2 vs 2 needs 4 players.' });
-      return;
-    }
-
-    const players = Array.from(this.clients.entries()).map(([id, client]) => ({
-      id,
-      nickname: client.nickname,
-      character: client.character,
-    }));
-
-    this.resetNonce += 1;
-    this.gameState = new GameState();
-    this.gameState.resetNonce = this.resetNonce;
-    this.aiController = new AIController(this.gameState);
-
-    for (const player of players) {
-      if (player.nickname && player.character) {
-        this.gameState.addPlayer(player.id, player.nickname, player.character);
-      }
-    }
-
-    // Add AI players only in solo mode
-    this.addAIPlayers();
-    if (this.matchType === 'teams') {
-      this.assignTeams();
-    }
-    this.inLobby = false;
-    const wasRunning = this.isRunning;
-    this.isRunning = true;
-
-    this.broadcastSystemMessage('Host reset the game.');
-    this.broadcastGameState();
-
-    if (!wasRunning) {
-      this.gameLoop();
-    }
   }
 
   assignTeams() {
