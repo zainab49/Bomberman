@@ -277,18 +277,6 @@ const GameSceneMultiplayer = {
     });
 
     this.menu = create('div', { classes: 'game-menu', parent });
-    this.startButton = create('button', {
-      text: 'Start',
-      classes: 'game-menu-button',
-      parent: this.menu,
-      events: { click: () => this.setPaused(false) },
-    });
-    this.pauseButton = create('button', {
-      text: 'Pause',
-      classes: 'game-menu-button',
-      parent: this.menu,
-      events: { click: () => this.setPaused(true) },
-    });
     this.resetButton = create('button', {
       text: 'Reset',
       classes: 'game-menu-button',
@@ -373,15 +361,6 @@ const GameSceneMultiplayer = {
 
   toggleMenu() {
     this.isMenuOpen = !this.isMenuOpen;
-    if (this.isMenuOpen) {
-      this.setPaused(true);
-    }
-    this.updateMenuState();
-  },
-
-  setPaused(shouldPause) {
-    if (this.isPaused === shouldPause) return;
-    this.isPaused = shouldPause;
     this.updateMenuState();
   },
 
@@ -389,8 +368,6 @@ const GameSceneMultiplayer = {
     if (this.menu) {
       this.menu.classList.toggle('is-open', this.isMenuOpen);
     }
-    if (this.startButton) this.startButton.disabled = !this.isPaused;
-    if (this.pauseButton) this.pauseButton.disabled = this.isPaused;
     if (this.resetButton) this.resetButton.disabled = !this.isHost();
   },
 
@@ -586,9 +563,6 @@ const GameSceneMultiplayer = {
   },
 
   update(dt) {
-    if (this.isPaused) {
-      return;
-    }
     const isChatFocused = this.chatInput && document.activeElement === this.chatInput;
 
     // Get local player's current display position
