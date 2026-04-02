@@ -8,12 +8,25 @@ import { GameServer } from './src/server/GameServer.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Initialize one fixed lobby per multiplayer mode
+// Keep multiple game instances per mode so new players can start a fresh lobby
 const multiplayerServers = {
-  normal: new GameServer('normal'),
-  teams: new GameServer('teams'),
+  normal: [new GameServer('normal')],
+  teams: [new GameServer('teams')],
 };
 let nextPlayerId = 1;
+
+function getOrCreateJoinableServer(mode) {
+  const serverList = multiplayerServers[mode];
+  let targetServer = serverList.find((gameServer) => gameServer.canAcceptJoin());
+
+  if (!targetServer) {
+    targetServer = new GameServer(mode);
+    serverList.push(targetServer);
+    console.log(`[WebSocket] Created new ${mode} lobby instance`);
+  }
+
+  return targetServer;
+}
 
 const server = http.createServer((req, res) => {
   // Handle missing favicon quietly to avoid console noise
@@ -117,7 +130,7 @@ wss.on('connection', (ws) => {
         }
 
         const requestedMode = message.payload?.gameMode === 'teams' ? 'teams' : 'normal';
-        assignedServer = multiplayerServers[requestedMode];
+        assignedServer = getOrCreateJoinableServer(requestedMode);
         assignedServer.addClient(playerId, ws);
       }
 
@@ -142,5 +155,5 @@ server.listen(PORT, () => {
   // console.log('Simple rate limiting active - no complex anti-cheat');
 });
 
-// Make multiplayer servers globally accessible for debugging
+// Make multiplayer server pools globally accessible for debugging
 global.gameServers = multiplayerServers;

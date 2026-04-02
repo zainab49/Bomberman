@@ -149,6 +149,13 @@ export class GameServer {
   }
 
   /**
+   * Whether this server instance can accept a new lobby join
+   */
+  canAcceptJoin() {
+    return this.inLobby && this.gameState.players.size < this.maxPlayers;
+  }
+
+  /**
    * Handle incoming messages from clients with validation
    */
   handleMessage(playerId, message) {
@@ -215,6 +222,12 @@ export class GameServer {
    * Handle player join
    */
   playerJoin(playerId, nickname, character, gameMode) {
+    if (!this.inLobby) {
+      console.log(`[Server] Match already started, rejecting Player ${playerId}`);
+      this.sendToPlayer(playerId, 'error', { message: 'Game already started. Start another game.' });
+      return;
+    }
+
     if (this.gameState.players.size >= this.maxPlayers) {
       console.log(`[Server] Game full, rejecting Player ${playerId}`);
       const ws = this.clients.get(playerId)?.ws;
