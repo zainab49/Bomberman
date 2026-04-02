@@ -4,20 +4,17 @@ import { profiler, profileRender, profileUpdate } from "./profiler.js";
 let lastTime = 0;
 let fpsCounter = null;
 let frameCount = 0;
-let lastFpsUpdate = 0;
 let currentFps = 0;
 
 // FPS tracking variables - measure actual frame processing time
 let processedFrames = 0;
 let lastFpsCheckTime = performance.now();
-let totalFrameTime = 0;
 let frameTimes = [];
-let lastFrameEndTime = 0;
+const MAX_DT = 1 / 20; // Avoid huge update spikes after tab/background stalls.
 
 // Frame rate limiting
 const TARGET_FPS = 60;
 const FRAME_TIME_BUDGET = 1000 / TARGET_FPS; // 16.67ms budget per frame
-let frameStartTime = 0;
 let lastFrameId = 0;
 
 // Performance optimization flags
@@ -28,7 +25,6 @@ const PERFORMANCE_CHECK_INTERVAL = 120; // frames (every 2 seconds at 60fps)
 
 // Frame drop detection variables
 let frameDropAlert = null;
-let frameDrops = 0;
 let consecutiveSlowFrames = 0;
 let lastFrameDropAlert = 0;
 let totalFrameDrops = 0;
@@ -89,7 +85,6 @@ function showFrameDropAlert(severity, details) {
 function detectFrameDrops(frameTime, timestamp) {
   // Check for individual frame drops
   if (frameTime > frameDropThreshold) {
-    frameDrops++;
     totalFrameDrops++;
     consecutiveSlowFrames++;
     
@@ -149,8 +144,6 @@ function updateFpsDisplay() {
       } else {
         fpsCounter.classList.add('fps-good');
       }
-      
-      console.log(`[Performance] FPS: ${currentFps}, Avg frame time: ${avgFrameTime.toFixed(2)}ms, Drops: ${totalFrameDrops}`);
     }
     
     // Reset counters
@@ -162,13 +155,7 @@ function updateFpsDisplay() {
 
 function gameLoop(timestamp) {
   const frameStartTime = performance.now();
-  
-  // Cancel previous frame if we're running behind
-  if (lastFrameId) {
-    cancelAnimationFrame(lastFrameId);
-  }
-  
-  const dt = (timestamp - lastTime) / 1000;
+  const dt = Math.min((timestamp - lastTime) / 1000, MAX_DT);
   lastTime = timestamp;
   
   const scene = getScene();
@@ -214,14 +201,7 @@ function gameLoop(timestamp) {
     if (frameTimes.length > 60) {
       frameTimes.shift();
     }
-    
-    // Check for frame drops
-    if (frameProcessingTime > frameDropThreshold) {
-      totalFrameDrops++;
-      consecutiveSlowFrames++;
-    } else {
-      consecutiveSlowFrames = Math.max(0, consecutiveSlowFrames - 1);
-    }
+    detectFrameDrops(frameProcessingTime, timestamp);
   }
   
   // Count this as a processed frame
@@ -241,14 +221,11 @@ function gameLoop(timestamp) {
     checkPerformanceMode();
   }
 
-  // Schedule next frame with rate limiting
-  scheduleNextFrame(frameEndTime);
+  // Schedule next frame
+  scheduleNextFrame();
 }
 
-function scheduleNextFrame(frameEndTime) {
-  const frameDuration = frameEndTime ? frameEndTime - lastFrameEndTime : 0;
-  lastFrameEndTime = frameEndTime || performance.now();
-  
+function scheduleNextFrame() {
   // Always request next frame immediately to maintain 60 FPS
   // requestAnimationFrame is designed to maintain optimal frame rate
   lastFrameId = requestAnimationFrame(gameLoop);
@@ -297,6 +274,9 @@ function disableLowPerformanceMode() {
 }
 
 export function startLoop() {
+  if (lastFrameId) {
+    cancelAnimationFrame(lastFrameId);
+  }
   lastTime = performance.now();
   createFpsCounter();
   createFrameDropAlert();
@@ -330,7 +310,6 @@ export function forcePerformanceMode(enabled) {
 
 export function resetFrameDropStats() {
   totalFrameDrops = 0;
-  frameDrops = 0;
   consecutiveSlowFrames = 0;
   consecutiveLowFpsFrames = 0;
 }

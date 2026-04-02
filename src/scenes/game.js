@@ -28,6 +28,19 @@ const PLAYER_CHARACTER_CLASSES = [
 ];
 
 const AI_CHARACTER_NAMES = ['frost', 'aero', 'chestnut', 'sage', 'ninja', 'ivy', 'violet', 'mint', 'goldie', 'mocha', 'aqua', 'fox', 'nova', 'sky'];
+const SOLO_DYNAMIC_TILE_CLASSES = [
+  'bomb',
+  'bomb-black',
+  'bomb-red',
+  'exploding',
+  'powerup-bomb',
+  'powerup-flame',
+  'powerup-speed',
+  'frame-1',
+  'frame-2',
+  'frame-3',
+  'frame-4',
+];
 
 const GameScene = {
   init() {
@@ -46,6 +59,7 @@ const GameScene = {
     this.frameDuration = 0.11; // 0.11 seconds per frame (~9 FPS animation - balanced speed)
     this.isPaused = false;
     this.isMenuOpen = false;
+    this.dynamicTileKeys = new Set();
     
     // Create gameState adapter for compatibility with friend's AIController
     this.createGameStateAdapter();
@@ -658,29 +672,24 @@ const GameScene = {
       const precise = player.getPrecisePosition();
       const left = precise.col * 45;
       const top = precise.row * 45;
-      sprite.style.transform = `translate(${left}px, ${top}px)`;
+      sprite.style.transform = `translate3d(${left}px, ${top}px, 0)`;
     }
     
-    // Clear old bomb and powerup classes from all tiles
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        if (this.tileElements[r] && this.tileElements[r][c]) {
-          const tile = this.tileElements[r][c];
-          // Always clear bomb-related classes
-          tile.classList.remove('bomb', 'bomb-black', 'bomb-red', 'exploding', 'powerup-bomb', 'powerup-flame', 'powerup-speed', 'frame-1', 'frame-2', 'frame-3', 'frame-4');
-          
-          // Only keep fire-related classes if tile is actively on fire
-          if (!tile.classList.contains('fire')) {
-            // Already cleared above, so nothing more needed
-          }
-        }
-      }
+    // Clear transient classes only on tiles that had them in previous frame.
+    for (const tileKey of this.dynamicTileKeys) {
+      const row = Math.floor(tileKey / COLS);
+      const col = tileKey % COLS;
+      const tile = this.tileElements[row]?.[col];
+      if (!tile) continue;
+      tile.classList.remove(...SOLO_DYNAMIC_TILE_CLASSES);
     }
+    const nextDynamicTileKeys = new Set();
     
     // Add bomb classes to current bomb positions
     for (let bomb of this.bombs) {
       const { row: bombRow, col: bombCol } = bomb.getPosition();
       if (this.tileElements[bombRow] && this.tileElements[bombRow][bombCol]) {
+        nextDynamicTileKeys.add((bombRow * COLS) + bombCol);
         // Don't render expired bombs (they should have been removed in update)
         if (bomb.timer > 0) {
           const elapsed = 3 - bomb.timer; // Assuming default timer is 3
@@ -704,9 +713,11 @@ const GameScene = {
     for (let powerup of this.powerups) {
       const { row: powerupRow, col: powerupCol } = powerup.getPosition();
       if (this.tileElements[powerupRow] && this.tileElements[powerupRow][powerupCol]) {
+        nextDynamicTileKeys.add((powerupRow * COLS) + powerupCol);
         this.tileElements[powerupRow][powerupCol].classList.add(`powerup-${powerup.getType()}`);
       }
     }
+    this.dynamicTileKeys = nextDynamicTileKeys;
     
     // Player overlay handled above
     

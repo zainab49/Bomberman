@@ -500,6 +500,8 @@ body::after {
   position: relative; /* Allow absolutely positioned player sprite */
   z-index: 10; /* Ensure map is below chat but above background */
   flex-shrink: 0;
+  contain: layout paint;
+  isolation: isolate;
 }
 
 .solo-game-container .lives-display {
@@ -652,6 +654,7 @@ body::after {
   width: 45px;
   height: 45px;
   border: 1px solid rgba(155, 244, 193, 0.12);
+  contain: paint;
 }
 
 .tile.wall {
@@ -699,6 +702,17 @@ body::after {
   background-position-y: 0;
   background-size: calc(var(--frame-size) * var(--frame-count)) calc(var(--frame-size) * var(--frame-rows));
   image-rendering: pixelated;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  contain: layout paint style;
+}
+
+.chat-panel-corner,
+.game-menu,
+.game-over-modal,
+.frame-drop-alert,
+.fps-counter {
+  will-change: transform, opacity;
 }
 
 

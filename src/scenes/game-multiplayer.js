@@ -7,6 +7,20 @@ import NicknameScene from './nickname.js';
 import LobbySceneMultiplayer from './lobby-multiplayer.js';
 
 const TILE_SIZE = 45;
+const DYNAMIC_TILE_CLASSES = [
+  'bomb',
+  'bomb-black',
+  'bomb-red',
+  'exploding',
+  'fire',
+  'fire-1',
+  'fire-2',
+  'powerup-bomb',
+  'powerup-flame',
+  'powerup-speed',
+  'frame-1',
+  'frame-2',
+];
 
 const GameSceneMultiplayer = {
   init() {
@@ -29,6 +43,7 @@ const GameSceneMultiplayer = {
     this.prevVisualStates = new Map(); // id -> {dir, frame, transform}
     this.lastLives = null;
     this.lastPlayersLives = new Map(); // Track all players' lives for changes
+    this.activeEffectTiles = new Set();
     this.lastFpsSampleAt = performance.now();
     this.frameCount = 0;
     this.isPaused = false;
@@ -146,12 +161,23 @@ const GameSceneMultiplayer = {
         const tile = this.tileElements[r]?.[c];
         if (!tile) continue;
         const tileType = map[r][c];
-        if (tileType === TILE_EMPTY) {
+        if (
+          tileType === TILE_EMPTY &&
+          (tile.classList.contains('block') || tile.classList.contains('wall'))
+        ) {
           tile.classList.remove('block', 'wall');
           tile.classList.add('empty');
         }
       }
     }
+  },
+
+  clearDynamicTileClassesByKey(tileKey) {
+    const row = Math.floor(tileKey / COLS);
+    const col = tileKey % COLS;
+    const el = this.tileElements[row]?.[col];
+    if (!el) return;
+    el.classList.remove(...DYNAMIC_TILE_CLASSES);
   },
 
   onGameState(state) {
@@ -182,19 +208,18 @@ const GameSceneMultiplayer = {
       }
     }
 
-    // Clear transient classes per tile (bomb/powerups/explosion frames) but keep fire animation if present
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        const el = this.tileElements[r][c];
-        if (!el) continue;
-        el.classList.remove('bomb', 'bomb-black', 'bomb-red', 'exploding', 'fire', 'fire-1', 'fire-2', 'powerup-bomb', 'powerup-flame', 'powerup-speed', 'frame-1', 'frame-2');
-      }
+    // Clear transient classes only on tiles that had effects in previous state.
+    for (const prevTileKey of this.activeEffectTiles) {
+      this.clearDynamicTileClassesByKey(prevTileKey);
     }
+    const nextActiveEffectTiles = new Set();
 
     // Bombs
     for (const b of state.bombs) {
       const el = this.tileElements[b.row]?.[b.col];
       if (!el) continue;
+      const tileKey = (b.row * COLS) + b.col;
+      nextActiveEffectTiles.add(tileKey);
       const elapsed = 3 - b.timer;
       if (elapsed < 2.5) {
         const cycle = elapsed % 1.0;
@@ -212,6 +237,8 @@ const GameSceneMultiplayer = {
     for (const e of state.explosions) {
       const el = this.tileElements[e.row]?.[e.col];
       if (!el) continue;
+      const tileKey = (e.row * COLS) + e.col;
+      nextActiveEffectTiles.add(tileKey);
       el.classList.remove('fire-1', 'fire-2');
       el.classList.add('fire', fireToggle);
     }
@@ -220,8 +247,11 @@ const GameSceneMultiplayer = {
     for (const p of state.powerups) {
       const el = this.tileElements[p.row]?.[p.col];
       if (!el) continue;
+      const tileKey = (p.row * COLS) + p.col;
+      nextActiveEffectTiles.add(tileKey);
       el.classList.add(`powerup-${p.type}`);
     }
+    this.activeEffectTiles = nextActiveEffectTiles;
 
     // Players sprites - store server positions for interpolation
     for (const p of state.players) {
@@ -650,7 +680,7 @@ const GameSceneMultiplayer = {
       const frameIndex = shouldAnimate ? Math.floor((animTime / this.frameDuration) % totalFrames) + 1 : 1;
 
       // Performance optimization: only update DOM if visual state changed
-      const newTransform = `translate(${newCol * TILE_SIZE}px, ${newRow * TILE_SIZE}px)`;
+      const newTransform = `translate3d(${newCol * TILE_SIZE}px, ${newRow * TILE_SIZE}px, 0)`;
       const isInvulnerable = target.invulnerabilityTimer > 0;
       const isDead = !target.isAlive;
       const prevState = this.prevVisualStates.get(id);
