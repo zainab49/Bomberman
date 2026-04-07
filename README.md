@@ -1,230 +1,153 @@
-# Bomberman DOM 💣
+# Bomberman DOM
 
-A multiplayer web-based Bomberman game built with DOM manipulation and WebSockets. Battle against up to 4 players in real-time until only one survives!
+A web-based Bomberman game built with DOM manipulation and WebSockets. Battle against other players or AI in real-time until only one player (or team) is left standing.
 
-## 🎮 Game Overview
+---
 
-This is a multiplayer implementation of the classic Bomberman game where 2-4 players battle in an arena until only one remains standing. Players can place bombs, collect power-ups, and strategically navigate through destructible blocks and permanent walls.
+## Game Modes
 
-## ✨ Features
+| Mode | Description |
+|------|-------------|
+| **Solo** | 1 human player versus up to 3 AI opponents |
+| **PvP** | 2–4 human players battle each other |
+| **2v2** | 4 human players split into two teams of 2 |
 
-### Core Gameplay
-- **Multiplayer Support**: 2-4 players can join and battle
-- **Real-time Communication**: Built-in chat system using WebSockets
-- **Lives System**: Each player starts with 3 lives
-- **Dynamic Map**: Fixed walls with randomly generated destructible blocks
-- **Power-ups**: Collect bombs, flames, and speed boosts
-- **Safe Spawn**: Players start in corners with guaranteed escape routes
+---
 
-### Performance Requirements
-- **60+ FPS**: Maintains smooth gameplay at all times
-- **No Frame Drops**: Optimized for consistent performance
-- **requestAnimationFrame**: Proper animation loop implementation
-- **Performance Monitoring**: Built-in FPS measurement tools
-
-### Technical Implementation
-- **DOM-based Rendering**: No Canvas or WebGL - pure DOM manipulation
-- **Custom Framework**: Built using mini-framework project architecture
-- **WebSocket Integration**: Real-time multiplayer and chat functionality
-- **Responsive Design**: Fixed map view for all players
-
-## 🚀 Getting Started
+## How to Run
 
 ### Prerequisites
-- Modern web browser (Chrome, Firefox, Safari, Edge)
-- Node.js (for WebSocket server)
-- custom mini-framework from previous project
+- Node.js installed
+- A modern browser (Chrome, Firefox, Safari, Edge)
 
-### Installation
+### Setup
 
-1. **Clone the repository**
-   ```bash
-   git clone https://learn.reboot01.com/git/mshaban/bomberman-dom.git
-   cd bomberman-dom
-   ```
+```bash
+git clone https://learn.reboot01.com/git/mshaban/bomberman-dom.git
+cd bomberman-dom
+npm install
+npm start
+```
 
-2. **Install dependencies**
-   ```bash
-   npm install
-   ```
+Then open `http://localhost:3000` in your browser.
 
-3. **Start the WebSocket server**
-   ```bash
-   npm run server
-   ```
+---
 
-4. **Open the game**
-   ```bash
-   npm start
-   ```
-   Or open `index.html` in your browser
+## How to Play
 
-### Quick Start
-1. Enter your nickname on the welcome screen
-2. Wait in the lobby (2-4 players needed)
-3. Game starts automatically when lobby conditions are met
-4. Use arrow keys to move, spacebar to place bombs
-5. Chat with other players using the chat panel
+1. Enter a **nickname** and pick a **character**
+2. Select a game mode (Solo, PvP, or 2v2)
+3. Wait in the lobby for players to join
+4. Press **Ready** when the timer starts
+5. Last player (or team) with lives remaining wins
 
-## 🎯 Game Mechanics
-
-### Players
-- **Player Count**: 2-4 players per game
-- **Lives**: 3 lives per player
-- **Starting Position**: Players spawn in map corners
-- **Movement**: Arrow keys for navigation
-- **Bomb Placement**: Spacebar to drop bombs
-
-### Map Layout
-- **Fixed Walls**: Permanent obstacles that cannot be destroyed
-- **Destructible Blocks**: Randomly placed blocks that can be bombed
-- **Safe Zones**: Starting areas guarantee bomb escape routes
-- **Power-up Spawns**: Random chance after destroying blocks
-
-### Power-ups
-| Power-up | Effect |
-|----------|--------|
-| 💣 **Bombs** | Increases simultaneous bomb limit by 1 |
-| 🔥 **Flames** | Extends explosion range by 1 block |
-| ⚡ **Speed** | Increases movement speed |
-
-### Lobby System
-- **Nickname Entry**: Required before joining
-- **Player Counter**: Shows current players (max 4)
-- **Auto-Start Logic**:
-  - 2+ players: 20-second wait, then 10-second countdown
-  - 4 players: Immediate 10-second countdown
-- **Real-time Updates**: Live player count and status
-
-## 🎮 Controls
+### Controls
 
 | Action | Key |
 |--------|-----|
-| Move Up | ↑ (Arrow Up) |
-| Move Down | ↓ (Arrow Down) |
-| Move Left | ← (Arrow Left) |
-| Move Right | → (Arrow Right) |
-| Place Bomb | Spacebar |
-| Send Chat | Enter (after typing) |
+| Move Up | W |
+| Move Down | S |
+| Move Left | A |
+| Move Right | D |
+| Place Bomb | Space |
+| Open Chat | Enter |
+| Menu | Escape |
 
-## 🏗️ Architecture
+---
 
-### Core Components
-- **Game Engine**: Custom mini-framework implementation
-- **Render System**: DOM-based with requestAnimationFrame
-- **Network Layer**: WebSocket client/server architecture
-- **State Management**: Real-time game state synchronization
-- **Performance Monitor**: Built-in FPS and performance tracking
+## Game Rules
 
-### File Structure
+- Each player starts with **3 lives** in a corner of the map
+- Place bombs to destroy blocks and eliminate other players
+- Last player (or last team in 2v2) with lives remaining wins
+- In **Solo mode**: survive and eliminate all AI opponents
+
+### Lobby Auto-Start
+
+- **2–3 players joined**: 20-second wait, then a 10-second countdown begins
+- **4 players joined**: 10-second countdown begins immediately
+
+---
+
+## Map
+
+- **Walls**: permanent, indestructible, always in the same positions
+- **Blocks**: randomly generated each game, can be destroyed by bombs
+- **Safe zones**: guaranteed clear space around each player's spawn corner
+
+---
+
+## Power-ups
+
+Destroying a block has a 40% chance to drop a power-up. Each power-up lasts **20 seconds**.
+
+| Power-up | Effect |
+|----------|--------|
+| 💣 Bombs | +1 simultaneous bomb |
+| 🔥 Flames | +1 explosion range in all 4 directions |
+| ⚡ Speed | Increases movement speed |
+
+---
+
+## Chat
+
+A real-time chat panel is available in both the lobby and during the game. Press **Enter** to open/send a message. Chat is powered by WebSockets.
+
+---
+
+## Architecture
+
 ```
 bomberman-dom/
-├── src/
-│   ├── framework/          # Custom mini-framework
-│   ├── game/              # Game logic and mechanics
-│   ├── network/           # WebSocket implementation
-│   ├── ui/                # Interface components
-│   └── utils/             # Helper functions
-├── assets/                # Game assets (images, sounds)
-├── server/                # WebSocket server
-├── tests/                 # Unit and integration tests
-└── docs/                  # Additional documentation
+├── server.js                  # HTTP + WebSocket server (entry point)
+├── main.js                    # Client entry point
+├── public/                    # Static assets (HTML, CSS, images)
+└── src/
+    ├── framework/             # Custom mini-framework
+    │   ├── dom.js             # DOM helpers (create, clear)
+    │   ├── render.js          # Game loop (requestAnimationFrame)
+    │   ├── state.js           # Scene manager
+    │   ├── input.js           # Keyboard input
+    │   ├── network.js         # WebSocket client
+    │   └── profiler.js        # Performance profiling
+    ├── game/                  # Shared game logic
+    │   ├── player.js          # Player movement, power-ups (solo)
+    │   ├── bomb.js            # Bomb logic (solo)
+    │   ├── map.js             # Map generation
+    │   └── powerup.js        # Power-up types
+    ├── scenes/                # UI screens
+    │   ├── nickname.js        # Nickname + mode selection
+    │   ├── lobby.js           # Solo lobby
+    │   ├── lobby-multiplayer.js
+    │   ├── game.js            # Solo game scene
+    │   └── game-multiplayer.js # Multiplayer game scene
+    └── server/                # Server-side logic
+        ├── GameServer.js      # Lobby, game loop, teams
+        ├── GameState.js       # Server game state (movement, bombs, power-ups)
+        └── AIController.js    # AI logic for solo mode
 ```
 
-## 🚀 Performance Optimization
+### Key Technical Points
 
-### Key Optimizations
-- **Efficient DOM Updates**: Minimal reflows and repaints
-- **Object Pooling**: Reuse game objects to reduce GC pressure
-- **Event Delegation**: Optimized event handling
-- **RAF Implementation**: Proper animation timing
-- **State Diffing**: Only update changed elements
+- **No Canvas or WebGL** — all rendering is pure DOM manipulation
+- **Custom framework** — built from scratch (`src/framework/`)
+- **requestAnimationFrame** — drives the 60fps client render loop
+- **Fixed timestep** — server game loop runs at 60 ticks/sec with stable `dt`
+- **WebSockets** (`ws` library) — real-time state sync and chat
+- **Client-side interpolation** — smooth player movement between server ticks
+- **Performance monitor** — live FPS counter visible during gameplay
 
-### Performance Monitoring
-```javascript
-// Built-in FPS counter
-const performanceMonitor = new PerformanceMonitor();
-performanceMonitor.start();
-```
+---
 
-## 🌟 Bonus Features (Optional)
+## Performance
 
-### Advanced Game Modes
-- **Solo + Co-Op**: AI opponents for single/cooperative play
-- **Team Mode**: 2v2 battles
-- **Ghost Mode**: Post-death revival mechanics
+The game targets **60 FPS at all times**:
+- DOM updates are diffed — only changed elements are touched each frame
+- Server broadcasts game state at 60fps (drops to 30fps only under extreme load)
+- Frame drop detection and low-performance mode built into the render loop
 
-### Extended Power-ups
-- **Bomb Push**: Throw placed bombs
-- **Bomb Pass**: Walk through bombs
-- **Block Pass**: Phase through destructible blocks
-- **Detonator**: Manual bomb detonation
-- **1 Up**: Extra life
-- **Power Drop**: Release power-ups on death
+---
 
-## 🛠️ Development
+## Browser Support
 
-### Running Tests
-```bash
-npm test
-```
-
-### Development Mode
-```bash
-npm run dev
-```
-
-### Building for Production
-```bash
-npm run build
-```
-
-### Performance Analysis
-```bash
-npm run analyze
-```
-
-## 📱 Browser Support
-
-| Browser | Version | Status |
-|---------|---------|--------|
-| Chrome | 60+ | ✅ Fully Supported |
-| Firefox | 55+ | ✅ Fully Supported |
-| Safari | 11+ | ✅ Fully Supported |
-| Edge | 79+ | ✅ Fully Supported |
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
-### Development Guidelines
-- Maintain 60+ FPS performance
-- Follow existing code style
-- Add tests for new features
-- Update documentation as needed
-- Test on multiple browsers
-
-## 📝 License
-
-This project is licensed under the MIT License - see the [LICENSE.md](LICENSE.md) file for details.
-
-## 🎯 Learning Objectives
-
-This project demonstrates mastery of:
-- **Performance Optimization**: 60fps gameplay with requestAnimationFrame
-- **Event Loop Understanding**: Efficient JavaScript execution
-- **WebSocket Implementation**: Real-time multiplayer communication
-- **DOM Manipulation**: Advanced techniques without Canvas/WebGL
-- **Game Architecture**: Scalable and maintainable code structure
-- **Browser DevTools**: Performance profiling and debugging
-
-## 🙏 Acknowledgments
-
-- Classic Bomberman game mechanics
-- Modern web development best practices
-- Community feedback and contributions
-- Performance optimization techniques
+Chrome, Firefox, Safari, Edge — any modern browser with WebSocket support.

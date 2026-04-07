@@ -454,6 +454,14 @@ export class GameServer {
     // Reset lobby ownership and restore the default mode for this server instance
     this.hostId = null;
     this.matchType = this.defaultMatchType;
+
+    // Reset tick optimizer so stale loadFactor from the previous game doesn't
+    // affect broadcast frequency (and therefore movement feel) in the next game.
+    this.tickOptimizer.tickBuffer.fill(0);
+    this.tickOptimizer.bufferIndex = 0;
+    this.tickOptimizer.averageTickTime = 0;
+    this.tickOptimizer.loadFactor = 0;
+    this.tickOptimizer.adaptiveMode = false;
   }
 
   /**
@@ -544,6 +552,10 @@ export class GameServer {
       if (!this.isRunning) return;
       
       const tickStart = process.hrtime.bigint();
+      // Fixed timestep: game simulation always advances by exactly 1/60s per tick.
+      // Using real elapsed dt caused spike values when ticks ran over budget
+      // (setImmediate fires immediately, next tick gets dt = slow_tick_duration),
+      // making bombs explode early and players jump further in 2v2 mode.
       const dt = 1 / this.gameTickRate;
       metrics.totalTicks++;
       
@@ -630,6 +642,9 @@ export class GameServer {
     // Update respawns
     this.gameState.updateRespawns(dt);
 
+    // Tick powerup expiry timers
+    this.gameState.updatePowerupTimers(dt);
+
     // Check powerup collection
     this.gameState.checkPowerupCollection();
 
@@ -656,16 +671,11 @@ export class GameServer {
   adaptiveBroadcast(frameCount) {
     const optimizer = this.tickOptimizer;
     
-    // Adaptive broadcast frequency based on performance
-    let broadcastFrequency = 2; // Default: every 2nd frame (30fps)
-    
-    if (optimizer.loadFactor > 0.8) {
-      broadcastFrequency = 4; // High load: 15fps
-    } else if (optimizer.loadFactor > 0.6) {
-      broadcastFrequency = 3; // Medium load: 20fps
-    } else if (optimizer.loadFactor < 0.3) {
-      broadcastFrequency = 1; // Low load: 60fps
-    }
+    // Broadcast every tick (60fps) so client interpolation has fine-grained
+    // position steps and never has to "chase" large jumps (which caused 2v2
+    // movement to appear jerky/overshooting). Only skip a frame under extreme
+    // load (>90%) to avoid a runaway spiral.
+    const broadcastFrequency = optimizer.loadFactor > 0.9 ? 2 : 1;
     
     if (frameCount % broadcastFrequency === 0) {
       this.broadcastGameState();

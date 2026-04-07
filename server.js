@@ -121,6 +121,17 @@ wss.on('connection', (ws) => {
           return;
         }
 
+        // After a server restart there are no sessions to restore — tell the
+        // client immediately so it falls back to the nickname screen instead
+        // of waiting for the 5-second timeout.
+        if (message.type === 'reconnect') {
+          ws.send(JSON.stringify({
+            type: 'reconnectFailed',
+            payload: { reason: 'Server restarted, no session available.' },
+          }));
+          return;
+        }
+
         if (message.type !== 'join') {
           ws.send(JSON.stringify({
             type: 'error',

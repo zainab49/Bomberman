@@ -43,6 +43,12 @@ export class GameState {
       bombRange: 2,
       bombCount: 0,
       speedBoosts: 0,
+      // Base stats (reset target when powerup expires)
+      baseBombs: 1,
+      baseRange: 2,
+      baseSpeed: 3,
+      // Per-powerup countdown timers (seconds). 0 = not active.
+      powerupTimers: { bomb: 0, flame: 0, speed: 0 },
       lastMoveDir: 'down',
       isMoving: false,
       targetRow: null,
@@ -499,17 +505,39 @@ export class GameState {
     const player = this.players.get(playerId);
     if (!player) return;
 
-    switch (type) {
-      case 'bomb':
-        player.maxBombs++;
-        break;
-      case 'flame':
-        player.bombRange++;
-        break;
-      case 'speed':
-        player.speedBoosts++;
-        break;
+    // Set/refresh the 20-second timer for this powerup type
+    player.powerupTimers[type] = 20;
+    this._applyPowerupEffects(player);
+  }
+
+  /**
+   * Tick powerup timers and expire them when they run out
+   */
+  updatePowerupTimers(dt) {
+    for (const [, player] of this.players) {
+      let changed = false;
+      for (const type of ['bomb', 'flame', 'speed']) {
+        if (player.powerupTimers[type] > 0) {
+          player.powerupTimers[type] -= dt;
+          if (player.powerupTimers[type] <= 0) {
+            player.powerupTimers[type] = 0;
+            changed = true;
+          }
+        }
+      }
+      if (changed) {
+        this._applyPowerupEffects(player);
+      }
     }
+  }
+
+  /**
+   * Recalculate player stats from active powerup timers
+   */
+  _applyPowerupEffects(player) {
+    player.maxBombs = player.baseBombs + (player.powerupTimers.bomb > 0 ? 1 : 0);
+    player.bombRange = player.baseRange + (player.powerupTimers.flame > 0 ? 1 : 0);
+    player.speedBoosts = player.powerupTimers.speed > 0 ? 1 : 0;
   }
 
   /**

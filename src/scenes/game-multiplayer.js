@@ -617,7 +617,9 @@ const GameSceneMultiplayer = {
     }
 
     const now = performance.now();
-    const shouldSend = dir && (dir !== this.lastInputs.dir || (now - this.lastMoveSentAt) > 40);
+    // Resend every ~33ms (one server tick) when holding a direction.
+    // The server rate-limits at 30ms so sending faster than this is wasteful.
+    const shouldSend = dir && (dir !== this.lastInputs.dir || (now - this.lastMoveSentAt) > 33);
     if (shouldSend) {
       // Send primary direction and alternate if different
       const movePayload = { direction: dir };
