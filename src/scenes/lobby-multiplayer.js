@@ -332,7 +332,7 @@ const LobbyScene = {
 
   createChatPanel(parent) {
     const chatPanel = create('div', {
-      classes: ['chat-panel', 'chat-panel-corner', 'lobby-chat-panel'],
+      classes: ['chat-panel', 'chat-panel-corner', 'lobby-chat-panel', 'chat-context-lobby'],
       parent,
     });
 
@@ -349,6 +349,12 @@ const LobbyScene = {
       parent: chatHeader,
     });
 
+    create('p', {
+      text: 'Press Enter to send',
+      classes: 'chat-header-subtitle',
+      parent: chatHeader,
+    });
+
     this.chatMessagesContainer = create('div', {
       classes: 'chat-messages',
       parent: chatPanel,
@@ -359,10 +365,16 @@ const LobbyScene = {
       parent: chatPanel,
     });
 
+    create('span', {
+      text: '>',
+      classes: 'chat-input-prompt',
+      parent: inputArea,
+    });
+
     this.chatInput = create('input', {
       attributes: {
         type: 'text',
-        placeholder: 'Type a message...',
+        placeholder: 'Type to chat in lobby...',
         maxlength: '160',
       },
       classes: 'chat-input',
@@ -393,7 +405,6 @@ const LobbyScene = {
   },
 
   toggleChatPanel() {
-    if (!this.isCompactLayout()) return;
     this.isChatOpen = !this.isChatOpen;
     this.updateResponsiveLayout();
   },
@@ -402,16 +413,9 @@ const LobbyScene = {
     if (!this.content || !this.chatToggleButton) return;
     const isCompact = this.isCompactLayout();
     this.content.classList.toggle('compact-layout', isCompact);
-
-    if (!isCompact) {
-      this.content.classList.remove('chat-open');
-      this.chatToggleButton.style.display = 'none';
-      this.isChatOpen = false;
-      return;
-    }
-
     this.chatToggleButton.style.display = 'inline-flex';
     this.content.classList.toggle('chat-open', this.isChatOpen);
+    this.chatToggleButton.textContent = this.isChatOpen ? 'Hide Chat' : 'Chat';
   },
 
   bindChatEvents() {
@@ -429,9 +433,19 @@ const LobbyScene = {
 
   addChatMessage(sender, message, isSystem = false) {
     if (!this.chatMessagesContainer || !message) return;
+    const isLocal = !isSystem
+      && typeof sender === 'string'
+      && typeof playerNickname === 'string'
+      && sender.toLowerCase() === playerNickname.toLowerCase();
     const msgDiv = create('div', {
-      classes: isSystem ? ['chat-message', 'system'] : 'chat-message',
+      classes: ['chat-message', isSystem ? 'system' : '', isLocal ? 'local' : ''].filter(Boolean),
       parent: this.chatMessagesContainer,
+    });
+
+    create('span', {
+      text: `[${isSystem ? 'SYSTEM' : 'LOBBY'}]`,
+      classes: 'channel-tag',
+      parent: msgDiv,
     });
 
     create('span', {

@@ -3,7 +3,7 @@ import { ROWS, COLS, TILE_WALL, TILE_BLOCK, TILE_EMPTY } from '../game/map.js';
 import { isKeyDown } from '../framework/input.js';
 import { setScene } from '../framework/state.js';
 import { networkClient } from '../framework/network.js';
-import NicknameScene from './nickname.js';
+import NicknameScene, { playerNickname } from './nickname.js';
 import LobbySceneMultiplayer from './lobby-multiplayer.js';
 
 const TILE_SIZE = 45;
@@ -358,7 +358,6 @@ const GameSceneMultiplayer = {
   },
 
   toggleChatPanel() {
-    if (!this.isCompactLayout()) return;
     this.isChatOpen = !this.isChatOpen;
     this.updateResponsiveLayout();
   },
@@ -367,16 +366,9 @@ const GameSceneMultiplayer = {
     if (!this.layout || !this.chatToggleButton) return;
     const isCompact = this.isCompactLayout();
     this.layout.classList.toggle('compact-layout', isCompact);
-
-    if (!isCompact) {
-      this.layout.classList.remove('chat-open');
-      this.chatToggleButton.style.display = 'none';
-      this.isChatOpen = false;
-      return;
-    }
-
     this.chatToggleButton.style.display = 'inline-flex';
     this.layout.classList.toggle('chat-open', this.isChatOpen);
+    this.chatToggleButton.textContent = this.isChatOpen ? 'Hide Chat' : 'Chat';
   },
 
   toggleMenu() {
@@ -470,7 +462,7 @@ const GameSceneMultiplayer = {
 
   createChatPanel(parent) {
     const chatPanel = create('div', {
-      classes: ['chat-panel', 'game-chat-panel', 'chat-panel-corner'],
+      classes: ['chat-panel', 'game-chat-panel', 'chat-panel-corner', 'chat-context-match'],
       parent,
     });
 
@@ -485,6 +477,12 @@ const GameSceneMultiplayer = {
       parent: chatHeader,
     });
 
+    create('p', {
+      text: 'Press Enter to send',
+      classes: 'chat-header-subtitle',
+      parent: chatHeader,
+    });
+
     this.chatMessagesContainer = create('div', {
       classes: 'chat-messages',
       parent: chatPanel,
@@ -495,10 +493,16 @@ const GameSceneMultiplayer = {
       parent: chatPanel,
     });
 
+    create('span', {
+      text: '>',
+      classes: 'chat-input-prompt',
+      parent: inputArea,
+    });
+
     this.chatInput = create('input', {
       attributes: {
         type: 'text',
-        placeholder: 'Type a message...',
+        placeholder: 'Type to chat with your team...',
         maxlength: '160',
       },
       classes: 'chat-input',
@@ -521,9 +525,19 @@ const GameSceneMultiplayer = {
 
   addChatMessage(sender, message, isSystem = false) {
     if (!this.chatMessagesContainer || !message) return;
+    const isLocal = !isSystem
+      && typeof sender === 'string'
+      && typeof playerNickname === 'string'
+      && sender.toLowerCase() === playerNickname.toLowerCase();
     const msgDiv = create('div', {
-      classes: isSystem ? ['chat-message', 'system'] : 'chat-message',
+      classes: ['chat-message', isSystem ? 'system' : '', isLocal ? 'local' : ''].filter(Boolean),
       parent: this.chatMessagesContainer,
+    });
+
+    create('span', {
+      text: `[${isSystem ? 'SYSTEM' : 'MATCH'}]`,
+      classes: 'channel-tag',
+      parent: msgDiv,
     });
 
     create('span', {
