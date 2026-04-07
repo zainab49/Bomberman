@@ -642,6 +642,9 @@ export class GameServer {
     // Update respawns
     this.gameState.updateRespawns(dt);
 
+    // Tick powerup expiry timers
+    this.gameState.updatePowerupTimers(dt);
+
     // Check powerup collection
     this.gameState.checkPowerupCollection();
 
