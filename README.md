@@ -2,6 +2,13 @@
 
 A web-based Bomberman game built with DOM manipulation and WebSockets. Battle against other players or AI in real-time until only one player (or team) is left standing.
 
+## Game Photos
+
+<p align="center">
+  <img src="./image1.png" alt="Bomberman game screenshot 1" width="49%" />
+  <img src="./image2.png" alt="Bomberman game screenshot 2" width="49%" />
+</p>
+
 ---
 
 ## Game Modes
